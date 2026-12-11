@@ -26,20 +26,11 @@
             <el-table-column prop="id" label="ID" width="60" />
             <el-table-column prop="schemeCode" label="方案代码" width="180" />
             <el-table-column prop="schemeName" label="方案名称" width="200" />
-            <el-table-column prop="dataSource" label="数据源" width="80">
-              <template slot-scope="s"><el-tag size="mini">{{ s.row.dataSource }}</el-tag></template>
-            </el-table-column>
             <el-table-column prop="startDate" label="开始" width="100" />
             <el-table-column prop="endDate" label="结束" width="100" />
             <el-table-column prop="nFactors" label="因子数" width="70" />
             <el-table-column prop="nScenarios" label="情景数" width="80" />
             <el-table-column prop="nSteps" label="月步数" width="80" />
-            <el-table-column prop="runCount" label="运行数" width="80" />
-            <el-table-column label="状态" width="80">
-              <template slot-scope="s">
-                <el-tag size="mini" :type="statusType(s.row.status)">{{ statusLabel(s.row.status) }}</el-tag>
-              </template>
-            </el-table-column>
             <el-table-column label="操作" width="320" fixed="right">
               <template slot-scope="s">
                 <el-button size="mini" type="text" icon="el-icon-view" @click="openSchemeDialog(s.row)">查看</el-button>
@@ -326,19 +317,8 @@
           <el-col :span="12"><el-form-item label="方案名称"><el-input v-model="schemeDialog.form.schemeName" /></el-form-item></el-col>
         </el-row>
         <el-row :gutter="12">
-          <el-col :span="8"><el-form-item label="数据源">
-            <el-select v-model="schemeDialog.form.dataSource">
-              <el-option label="ECB" value="ECB" /><el-option label="FRB" value="FRB" />
-              <el-option label="CUSTOM" value="CUSTOM" /><el-option label="BANK" value="BANK" />
-            </el-select>
-          </el-form-item></el-col>
           <el-col :span="8"><el-form-item label="因子数">
             <el-input-number v-model="schemeDialog.form.nFactors" :min="1" :max="6" />
-          </el-form-item></el-col>
-          <el-col :span="8"><el-form-item label="状态">
-            <el-select v-model="schemeDialog.form.status">
-              <el-option label="草稿" value="DRAFT" /><el-option label="就绪" value="READY" /><el-option label="归档" value="ARCHIVED" />
-            </el-select>
           </el-form-item></el-col>
         </el-row>
         <el-row :gutter="12">
