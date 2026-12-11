@@ -140,59 +140,177 @@
       </el-tab-pane>
 
       <!-- Tab 4: 情景集 -->
-      <el-tab-pane label="📦 情景集" name="scenarios">
-        <div v-loading="loading.scenarios">
-          <el-row :gutter="12" style="margin-bottom:12px">
-            <el-col :span="20">
-              <el-select v-model="scenarioFilter.schemeId" placeholder="按方案筛选" clearable style="width:200px;margin-right:8px" filterable>
-                <el-option v-for="s in schemes" :key="s.id" :label="`${s.schemeCode}`" :value="s.id" />
-              </el-select>
-              <el-button icon="el-icon-search" @click="loadScenarios">查询</el-button>
-            </el-col>
-          </el-row>
+      <el-tab-pane label="🎬 情景生成" name="generate">
+        <div v-loading="loading.packages">
+          <!-- 生成参数表单 -->
+          <el-card shadow="never" class="gen-card">
+            <div slot="header">
+              <span class="gen-title">生成情景包</span>
+              <span class="gen-note">桥接 citideepalm HJM 引擎 · 研究用途, 非生产口径</span>
+            </div>
+            <el-form :model="genForm" label-width="110px" size="small" inline>
+              <el-form-item label="数据源">
+                <el-select v-model="genForm.source" style="width:170px">
+                  <el-option label="CNYBOND 真实中债" value="CNYBOND" />
+                  <el-option label="ECB" value="ECB" />
+                  <el-option label="FRB" value="FRB" />
+                  <el-option label="CUSTOM" value="CUSTOM" />
+                  <el-option label="BANK" value="BANK" />
+                </el-select>
+              </el-form-item>
+              <el-form-item label="起始日期">
+                <el-date-picker v-model="genForm.start_date" type="date" value-format="yyyy-MM-dd" style="width:150px" />
+              </el-form-item>
+              <el-form-item label="结束日期">
+                <el-date-picker v-model="genForm.end_date" type="date" value-format="yyyy-MM-dd" style="width:150px" />
+              </el-form-item>
+              <el-form-item label="情景数">
+                <el-input-number v-model="genForm.n_scenarios" :min="10" :max="2000" :step="10" style="width:120px" />
+              </el-form-item>
+              <el-form-item label="随机种子">
+                <el-input-number v-model="genForm.seed" :min="1" :max="999999" style="width:130px" />
+              </el-form-item>
+              <el-form-item label="关联方案">
+                <el-select v-model="genForm.scheme_id" placeholder="可选" clearable filterable style="width:200px">
+                  <el-option v-for="s in schemes" :key="s.id" :label="s.schemeCode" :value="s.id" />
+                </el-select>
+              </el-form-item>
+              <el-form-item>
+                <el-button type="primary" icon="el-icon-video-play" :loading="generating" @click="onGenerate">生成情景包</el-button>
+                <el-button icon="el-icon-refresh" @click="loadPackages">刷新</el-button>
+              </el-form-item>
+            </el-form>
+          </el-card>
 
-          <el-table :data="scenarios" stripe size="small" border>
+          <!-- 情景包清单 -->
+          <el-table :data="packages" stripe size="small" border class="pkg-table">
             <el-table-column prop="id" label="ID" width="60" />
-            <el-table-column prop="schemeId" label="方案ID" width="80" />
-            <el-table-column prop="scenarioCode" label="情景代码" width="140" />
+            <el-table-column prop="packageCode" label="包编码" width="150" />
             <el-table-column prop="nScenarios" label="情景数" width="80" />
-            <el-table-column prop="nSteps" label="月步数" width="80" />
-            <el-table-column prop="nMaturities" label="期限数" width="80" />
-            <el-table-column prop="seed" label="种子" width="70" />
-            <el-table-column label="blob" width="70">
+            <el-table-column label="情景×月×期限" width="130">
               <template slot-scope="s">
-                <el-tag size="mini" :type="s.row.hasBlob?'success':'info'">{{ s.row.hasBlob?'是':'否' }}</el-tag>
+                <span v-if="s.row.pathsShapeJson">{{ JSON.parse(s.row.pathsShapeJson || '[]').join(' × ') }}</span>
+                <span v-else>-</span>
               </template>
             </el-table-column>
-            <el-table-column prop="nZeros" label="=0" width="60" />
-            <el-table-column prop="nNegatives" label="<0" width="60" />
-            <el-table-column prop="fileSizeBytes" label="大小(B)" width="100" />
-            <el-table-column prop="createdAt" label="创建时间" width="180" />
-<el-table-column label="操作" width="180" fixed="right">
-                <template slot-scope="s">
-                  <el-button size="mini" type="text" icon="el-icon-data-line" @click="openStatsDialog(s.row)">统计</el-button>
-                  <el-button size="mini" type="text" icon="el-icon-download" style="color:#0B6FF2">
-                    <a :href="downloadScenarioUrl(s.row.scenarioCode)" target="_blank" style="color:inherit;text-decoration:none">下载</a>
-                  </el-button>
-                </template>
-              </el-table-column>
+            <el-table-column prop="nFactors" label="因子数" width="70" />
+            <el-table-column prop="seed" label="种子" width="70" />
+            <el-table-column label="1M 均值" width="100">
+              <template slot-scope="s">{{ fmtPct(s.row.y1mMean) }}</template>
+            </el-table-column>
+            <el-table-column label="30Y 均值" width="100">
+              <template slot-scope="s">{{ fmtPct(s.row.y30yMean) }}</template>
+            </el-table-column>
+            <el-table-column label="文件大小" width="100">
+              <template slot-scope="s">{{ fmtBytes(s.row.fileBytes) }}</template>
+            </el-table-column>
+            <el-table-column label="耗时" width="90">
+              <template slot-scope="s">{{ s.row.durationMs != null ? (s.row.durationMs / 1000).toFixed(1) + 's' : '-' }}</template>
+            </el-table-column>
+            <el-table-column prop="status" label="状态" width="80">
+              <template slot-scope="s"><el-tag size="mini" :type="s.row.status === 'SUCCESS' ? 'success' : 'info'">{{ s.row.status }}</el-tag></template>
+            </el-table-column>
+            <el-table-column prop="createdAt" label="生成时间" width="170" />
+            <el-table-column label="操作" width="140" fixed="right">
+              <template slot-scope="s">
+                <el-button size="mini" type="text" icon="el-icon-data-analysis" @click="onAnalyze(s.row)">结果分析</el-button>
+                <el-button size="mini" type="text" icon="el-icon-document" @click="onPkgDetail(s.row)">详情</el-button>
+              </template>
+            </el-table-column>
           </el-table>
-          <el-pagination class="pager" :page-size="scenariosResp.pageSize" :total="scenariosResp.total"
-                          :current-page.sync="scenariosResp.page" layout="total, prev, pager, next" @current-change="loadScenarios" />
         </div>
       </el-tab-pane>
 
       <!-- Tab 5: 缓存诊断 -->
-      <el-tab-pane label="🛠 缓存诊断" name="cache">
-        <div v-loading="loading.cache">
-          <el-row :gutter="12" style="margin-bottom:12px">
-            <el-col :span="20">
-              <el-button icon="el-icon-refresh" @click="loadCache">刷新缓存</el-button>
+      <el-tab-pane label="📊 结果分析" name="analysis">
+        <div v-loading="loading.analysis">
+          <el-alert type="warning" :closable="false" show-icon
+                    title="研究用途, 非生产口径"
+                    description="情景包由 citideepalm HJM 引擎生成, 报价口径与用途声明见包详情 metadata; production_approved=false / real_bank_accepted=false。" />
+
+          <el-row :gutter="12" class="ana-toolbar">
+            <el-col :span="10">
+              <el-select v-model="analysisPkgId" placeholder="选择情景包" filterable style="width:100%" @change="onPkgChange">
+                <el-option v-for="p in packages" :key="p.id"
+                           :label="`${p.packageCode} · ${p.nScenarios}情景 · seed ${p.seed}`" :value="p.id" />
+              </el-select>
+            </el-col>
+            <el-col :span="14">
+              <el-select v-model="anaCurveLimit" size="mini" style="width:110px">
+                <el-option label="5 条曲线" :value="5" />
+                <el-option label="10 条曲线" :value="10" />
+                <el-option label="20 条曲线" :value="20" />
+                <el-option label="50 条曲线" :value="50" />
+              </el-select>
+              <span class="ana-label">月份</span>
+              <el-slider v-model="anaMonth" :min="0" :max="Math.max(0, (anaData.n_months || 1) - 1)" :show-tooltip="false" style="width:200px;display:inline-block;vertical-align:middle" />
+              <span class="ana-val">M{{ anaMonth }}</span>
+              <span class="ana-label">情景</span>
+              <el-input-number v-model="anaScenario" :min="0" :max="Math.max(0, (anaData.n_scenarios || 1) - 1)" size="mini" style="width:100px" />
+              <el-button size="mini" type="primary" icon="el-icon-refresh" style="margin-left:8px" @click="loadAnalysis">刷新</el-button>
             </el-col>
           </el-row>
-          <el-card shadow="never">
-            <pre class="cache-pre">{{ JSON.stringify(cacheData, null, 2) }}</pre>
+
+          <!-- ① PCA 因子 -->
+          <el-card shadow="never" class="ana-card">
+            <div slot="header"><span class="ana-title">① PCA 因子分解</span>
+              <span class="ana-note" v-if="pcaFactors.length">{{ pcaFactors.length }} 个主成分 · 载荷 × {{ (pcaFactors[0] && pcaFactors[0].loadings || []).length }} 期限</span>
+            </div>
+            <el-row :gutter="12">
+              <el-col :span="10">
+                <div ref="pcaChart" class="ana-chart" style="height:280px"></div>
+              </el-col>
+              <el-col :span="14">
+                <el-table :data="pcaFactors" size="mini" border>
+                  <el-table-column label="因子" width="70">
+                    <template slot-scope="s"><el-tag size="mini" effect="plain">{{ s.row.label }}</el-tag></template>
+                  </el-table-column>
+                  <el-table-column label="解释方差" width="110">
+                    <template slot-scope="s">{{ s.row.ratio != null ? (s.row.ratio * 100).toFixed(2) + '%' : '-' }}</template>
+                  </el-table-column>
+                  <el-table-column label="含义">
+                    <template slot-scope="s">{{ factorDesc(s.row.label) }}</template>
+                  </el-table-column>
+                </el-table>
+              </el-col>
+            </el-row>
           </el-card>
+
+          <!-- ② 曲线族 -->
+          <el-card shadow="never" class="ana-card">
+            <div slot="header"><span class="ana-title">② 情景曲线族</span>
+              <span class="ana-note">横轴期限(月) · 纵轴收益率 · 固定月份 M{{ anaMonth }}</span>
+            </div>
+            <div ref="curveFamilyChart" class="ana-chart" style="height:300px"></div>
+          </el-card>
+
+          <!-- ③ 分位数带 -->
+          <el-card shadow="never" class="ana-card">
+            <div slot="header"><span class="ana-title">③ 分位数带</span>
+              <span class="ana-note">横轴月份 · 纵轴收益率 · P10-P90 阴影带</span>
+            </div>
+            <div ref="quantileChart" class="ana-chart" style="height:300px"></div>
+          </el-card>
+
+          <!-- ④ 期限结构 + 因子序列 -->
+          <el-row :gutter="12">
+            <el-col :span="14">
+              <el-card shadow="never" class="ana-card">
+                <div slot="header"><span class="ana-title">④ 期限结构</span>
+                  <span class="ana-note">情景 #{{ anaScenario }} 在代表月份的整条曲线</span>
+                </div>
+                <div ref="termStructureChart" class="ana-chart" style="height:280px"></div>
+              </el-card>
+            </el-col>
+            <el-col :span="10">
+              <el-card shadow="never" class="ana-card">
+                <div slot="header"><span class="ana-title">⑤ 因子序列</span>
+                  <span class="ana-note">情景 #{{ anaScenario }} 的 3 因子时间序列</span>
+                </div>
+                <div ref="factorChart" class="ana-chart" style="height:280px"></div>
+              </el-card>
+            </el-col>
+          </el-row>
         </div>
       </el-tab-pane>
     </el-tabs>
@@ -357,7 +475,34 @@
           <el-table-column prop="max" label="最大(%)" width="100" />
         </el-table>
       </div>
+    
+    <!-- 情景包详情 (含 metadata 口径声明) -->
+    <el-dialog :title="`情景包详情 - ${pkgDetailDialog.data ? pkgDetailDialog.data.packageCode : ''}`"
+               :visible.sync="pkgDetailDialog.visible" width="820px">
+      <template v-if="pkgDetailDialog.data">
+        <el-descriptions :column="3" size="small" border>
+          <el-descriptions-item label="包编码">{{ pkgDetailDialog.data.packageCode }}</el-descriptions-item>
+          <el-descriptions-item label="状态">
+            <el-tag size="mini" :type="pkgDetailDialog.data.status === 'SUCCESS' ? 'success' : 'info'">{{ pkgDetailDialog.data.status }}</el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="情景数">{{ pkgDetailDialog.data.nScenarios }}</el-descriptions-item>
+          <el-descriptions-item label="因子数">{{ pkgDetailDialog.data.nFactors }}</el-descriptions-item>
+          <el-descriptions-item label="随机种子">{{ pkgDetailDialog.data.seed }}</el-descriptions-item>
+          <el-descriptions-item label="期限数">{{ pkgDetailDialog.data.tenorCount }}</el-descriptions-item>
+          <el-descriptions-item label="1M 均值">{{ fmtPct(pkgDetailDialog.data.y1mMean) }}</el-descriptions-item>
+          <el-descriptions-item label="30Y 均值">{{ fmtPct(pkgDetailDialog.data.y30yMean) }}</el-descriptions-item>
+          <el-descriptions-item label="文件大小">{{ fmtBytes(pkgDetailDialog.data.fileBytes) }}</el-descriptions-item>
+          <el-descriptions-item label="生成耗时">{{ pkgDetailDialog.data.durationMs != null ? (pkgDetailDialog.data.durationMs / 1000).toFixed(1) + 's' : '-' }}</el-descriptions-item>
+          <el-descriptions-item label="生成器">{{ pkgDetailDialog.data.generator }}</el-descriptions-item>
+          <el-descriptions-item label="货币">{{ pkgDetailDialog.data.currency }}</el-descriptions-item>
+          <el-descriptions-item label="单位">{{ pkgDetailDialog.data.units }}</el-descriptions-item>
+          <el-descriptions-item label="生成时间">{{ pkgDetailDialog.data.createdAt }}</el-descriptions-item>
+        </el-descriptions>
+        <div class="pkg-meta-title">原始 metadata（口径声明与可追溯信息）</div>
+        <pre class="pkg-meta">{{ JSON.stringify(pkgDetailDialog.data.metadata, null, 2) }}</pre>
+      </template>
     </el-dialog>
+</el-dialog>
 
   </div>
 </template>
@@ -406,7 +551,7 @@ export default {
   data() {
     return {
       activeTab: 'schemes',
-      loading: { schemes: false, curves: false, runs: false, scenarios: false, cache: false, stats: false },
+      loading: { schemes: false, curves: false, runs: false, scenarios: false, cache: false, stats: false, packages: false, analysis: false },
       // ===== 方案 =====
       schemeFilter: { keyword: '', status: '' },
       schemes: [],
@@ -434,7 +579,27 @@ export default {
       statsDialog: { visible: false, code: '', data: {}, maturities: [] },
       finalDistTable: [],
       // ===== 缓存 =====
-      cacheData: {}
+      cacheData: {},
+      // ===== ESG 场景工厂 · 桥接层 =====
+      packages: [],
+      generating: false,
+      genForm: {
+        source: 'CNYBOND',
+        start_date: '2023-01-01',
+        end_date: '2025-12-31',
+        n_scenarios: 50,
+        seed: 42,
+        scheme_id: null
+      },
+      // 结果分析
+      analysisPkgId: null,
+      anaData: {},
+      pcaFactors: [],
+      pcaMeanCurve: [],
+      anaCurveLimit: 10,
+      anaMonth: 0,
+      anaScenario: 0,
+      pkgDetailDialog: { visible: false, data: null }
     }
   },
 
@@ -448,6 +613,16 @@ export default {
   mounted() {
     this.loadSchemes()
     this.loadCurveSources()
+    this.loadPackages()
+    this._onWinResize = () => this.resizeCharts()
+    window.addEventListener('resize', this._onWinResize)
+  },
+
+  beforeDestroy() {
+    if (this._onWinResize) window.removeEventListener('resize', this._onWinResize)
+    if (this._ro) { this._ro.disconnect(); this._ro = null }
+    ;[this.pcaChart, this.curveFamilyChart, this.quantileChart, this.termStructureChart, this.factorChart]
+      .forEach(c => { if (c) c.dispose() })
   },
 
   methods: {
@@ -810,6 +985,403 @@ export default {
       this.loading.cache = true
       try { this.cacheData = await api.cacheInfo() } catch (e) { this.$message.error('加载失败: ' + (e.message || '')) }
       finally { this.loading.cache = false }
+    },
+
+    // ===== ESG 场景工厂 · 桥接层 =====
+
+    /**
+     * <p>加载情景包列表</p>
+     *
+     * @returns {Promise<void>}
+     */
+    async loadPackages() {
+      this.loading.packages = true
+      try {
+        const r = await api.listPackages({ limit: 100 })
+        this.packages = (r && r.items) || []
+        // 未选中时自动选第一个, 便于直接进入结果分析
+        if (!this.analysisPkgId && this.packages.length) {
+          this.analysisPkgId = this.packages[0].id
+          this.onPkgChange(this.analysisPkgId)
+        }
+      } catch (e) {
+        this.$message.error('加载情景包失败: ' + (e.message || ''))
+      } finally {
+        this.loading.packages = false
+      }
+    },
+
+    /**
+     * <p>生成情景包 (桥接 citideepalm HJM 引擎)</p>
+     *
+     * @returns {Promise<void>}
+     */
+    async onGenerate() {
+      if (!this.genForm.start_date || !this.genForm.end_date) {
+        this.$message.warning('请填写起止日期')
+        return
+      }
+      this.generating = true
+      try {
+        const payload = {
+          source: this.genForm.source,
+          start_date: this.genForm.start_date,
+          end_date: this.genForm.end_date,
+          n_scenarios: this.genForm.n_scenarios,
+          seed: this.genForm.seed
+        }
+        const r = await api.generatePackage(payload, this.genForm.scheme_id)
+        const shape = (r && r.shape) || []
+        this.$message.success(
+          `生成成功: ${r.package_code} · ${shape.join('×')} · 耗时 ${((r.duration_ms || 0) / 1000).toFixed(1)}s · PCA ${r.pca_rows} 行`
+        )
+        await this.loadPackages()
+        this.analysisPkgId = r.package_id
+        this.onPkgChange(r.package_id)
+      } catch (e) {
+        this.$message.error('生成失败: ' + (e.message || ''))
+      } finally {
+        this.generating = false
+      }
+    },
+
+    /**
+     * <p>查看情景包详情 (含 metadata 口径声明)</p>
+     *
+     * @param {Object} row 情景包行
+     * @returns {Promise<void>}
+     */
+    async onPkgDetail(row) {
+      try {
+        const d = await api.getPackage(row.id)
+        this.pkgDetailDialog = { visible: true, data: d }
+      } catch (e) {
+        this.$message.error('加载详情失败: ' + (e.message || ''))
+      }
+    },
+
+    /**
+     * <p>切换情景包 → 载入 PCA 与四视图</p>
+     *
+     * @param {number|string} pkgId 情景包 ID
+     * @returns {Promise<void>}
+     */
+    async onPkgChange(pkgId) {
+      this.anaMonth = 0
+      this.anaScenario = 0
+      await this.loadPca()
+      await this.loadAnalysis()
+    },
+
+    /**
+     * <p>点击「结果分析」→ 切到分析 Tab 并载入</p>
+     *
+     * @param {Object} row 情景包行
+     * @returns {Promise<void>}
+     */
+    async onAnalyze(row) {
+      this.analysisPkgId = row.id
+      this.activeTab = 'analysis'
+      await this.onPkgChange(row.id)
+    },
+
+    /**
+     * <p>加载 PCA 因子 (从库读, 不解析 .pt)</p>
+     *
+     * @returns {Promise<void>}
+     */
+    async loadPca() {
+      if (!this.analysisPkgId) return
+      try {
+        const r = await api.getPackagePca(this.analysisPkgId)
+        this.pcaFactors = (r && r.factors) || []
+        this.pcaMeanCurve = (r && r.mean_curve) || []
+        this.$nextTick(this.renderPca)
+      } catch (e) {
+        this.pcaFactors = []
+        this.pcaMeanCurve = []
+      }
+    },
+
+    /**
+     * <p>加载利率情景四视图 (实时解析 market.pt)</p>
+     *
+     * @returns {Promise<void>}
+     */
+    async loadAnalysis() {
+      if (!this.analysisPkgId) return
+      this.loading.analysis = true
+      try {
+        const r = await api.getPackageScenarios(this.analysisPkgId, {
+          curve_limit: this.anaCurveLimit,
+          month: this.anaMonth,
+          scenario: this.anaScenario
+        })
+        this.anaData = r || {}
+        this.$nextTick(this.renderAnalysis)
+      } catch (e) {
+        this.$message.error('情景解析失败: ' + (e.message || ''))
+      } finally {
+        this.loading.analysis = false
+      }
+    },
+
+    /**
+     * <p>统一 resize 所有图表 (窗口尺寸变化 / 布局未稳定时)</p>
+     *
+     * @returns {void}
+     */
+    resizeCharts() {
+      ;[this.pcaChart, this.curveFamilyChart, this.quantileChart, this.termStructureChart, this.factorChart]
+        .forEach(c => { if (c) { try { c.resize() } catch (e) { /* ignore */ } } })
+    },
+
+    /**
+     * <p>监听图表容器尺寸变化并自动 resize</p>
+     *
+     * <p>el-col 的实际宽度在布局完成后才确定, init 时 ECharts 拿到的是偏小的初始宽度
+     * (实测 551px 容器只拿到 100px canvas)。用 ResizeObserver 监听容器,
+     * 宽度稳定后自动纠正 —— 比 nextTick/setTimeout 可靠。</p>
+     *
+     * @param {HTMLElement} el 容器元素
+     * @param {Object} chart ECharts 实例
+     * @returns {void}
+     */
+    observeChart(el, chart) {
+      if (!el || !chart) return
+      if (typeof ResizeObserver === 'undefined') {
+        // 降级: 延迟多帧后 resize
+        setTimeout(() => { try { chart.resize() } catch (e) { /* ignore */ } }, 200)
+        return
+      }
+      if (!this._ro) this._ro = new ResizeObserver(() => { try { chart.resize() } catch (e) { /* ignore */ } })
+      if (!this._roTargets) this._roTargets = []
+      // 同一容器重复观察时先解除, 避免回调叠加
+      this._roTargets = this._roTargets.filter(t => t.el !== el)
+      this._ro.observe(el)
+      this._roTargets.push({ el, chart })
+    },
+
+    /**
+     * <p>渲染 PCA 图 (解释方差柱状 + 载荷曲线 + 中心路径)</p>
+     *
+     * @returns {Promise<void>}
+     */
+    async renderPca() {
+      const el = this.$refs.pcaChart
+      if (!el || !this.pcaFactors.length) return
+      const echarts = await import('echarts')
+      if (this.pcaChart) this.pcaChart.dispose()
+      const chart = echarts.init(el)
+      this.pcaChart = chart
+      this.observeChart(el, chart)
+
+      const colors = ['#0B6FF2', '#00A870', '#F6903D', '#8B5CF6', '#E34D59']
+      const nTenors = (this.pcaFactors[0] && this.pcaFactors[0].loadings || []).length
+      const series = []
+
+      // ① 各因子载荷曲线 (量级与中心路径可比, 同轴绘制)
+      this.pcaFactors.forEach((f, i) => {
+        series.push({
+          type: 'line',
+          name: (f.label || ('F' + f.index)) + ' 载荷',
+          smooth: true,
+          symbol: 'none',
+          lineStyle: { width: 2 },
+          itemStyle: { color: colors[i % colors.length] },
+          data: (f.loadings || []).map(v => Number(v))
+        })
+      })
+
+      // ② PCA 中心路径 (平均收益率曲线)
+      const mean = this.pcaMeanCurve || []
+      if (mean.length) {
+        series.push({
+          type: 'line',
+          name: '平均收益率 (中心路径)',
+          smooth: true,
+          symbol: 'none',
+          lineStyle: { width: 2.4, type: 'dashed' },
+          itemStyle: { color: '#8B5CF6' },
+          data: mean.map(v => Number(v))
+        })
+      }
+
+      chart.setOption({
+        tooltip: { trigger: 'axis' },
+        legend: { bottom: 0, textStyle: { fontSize: 10 }, itemWidth: 14, itemHeight: 8 },
+        grid: { left: 58, right: 24, top: 22, bottom: 52, containLabel: false },
+        xAxis: {
+          type: 'category',
+          boundaryGap: false,
+          data: Array.from({ length: nTenors }, (_, i) => i + 1),
+          name: '期限(月)',
+          nameTextStyle: { fontSize: 10 },
+          axisLabel: {
+            fontSize: 10,
+            // 每 24 个月一个刻度 (1/3/5/7/9/11/13/15/17 年)
+            interval: (idx) => idx % 24 === 0,
+            formatter: (v) => v + 'M'
+          }
+        },
+        yAxis: {
+          type: 'value',
+          name: '载荷 / 收益率',
+          nameTextStyle: { fontSize: 10 },
+          axisLabel: { fontSize: 10 }
+        },
+        series
+      })
+    },
+
+    /**
+     * <p>渲染利率情景四视图</p>
+     *
+     * @returns {Promise<void>}
+     */
+    async renderAnalysis() {
+      const elFam = this.$refs.curveFamilyChart
+      const elQb = this.$refs.quantileChart
+      const elTs = this.$refs.termStructureChart
+      const elFa = this.$refs.factorChart
+      if (!elFam || !elQb || !elTs || !elFa) return
+      const echarts = await import('echarts')
+      const d = this.anaData || {}
+      const cf = d.curve_family || {}
+      const qb = d.quantile_band || {}
+      const ts = d.term_structure || {}
+      const fs = d.factor_series || {}
+      const colors = ['#0B6FF2', '#00A870', '#F6903D', '#8B5CF6', '#E34D59', '#14C9C9', '#F7BA1E', '#7A5AF8', '#2ED9A0', '#F2557A']
+      const pct = v => Number((Number(v) * 100).toFixed(3))
+
+      // ② 曲线族
+      if (this.curveFamilyChart) this.curveFamilyChart.dispose()
+      const cFam = echarts.init(elFam)
+      this.curveFamilyChart = cFam
+      this.observeChart(elFam, cFam)
+      cFam.setOption({
+        tooltip: { trigger: 'axis' },
+        legend: { top: 0, textStyle: { fontSize: 10 } },
+        grid: { left: 58, right: 24, top: 32, bottom: 34 },
+        xAxis: { type: 'category', data: (cf.tenors || []), name: '期限(月)', nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10 } },
+        yAxis: { type: 'value', name: '收益率 %', nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10, formatter: v => v.toFixed(2) } },
+        series: (cf.curves || []).map((c, i) => ({
+          name: '情景#' + ((cf.scenario_ids || [])[i] ?? i),
+          type: 'line', smooth: true, symbol: 'none',
+          lineStyle: { width: 1.4 },
+          itemStyle: { color: colors[i % colors.length] },
+          data: c.map(pct)
+        }))
+      })
+
+      // ③ 分位数带
+      if (this.quantileChart) this.quantileChart.dispose()
+      const cQb = echarts.init(elQb)
+      this.quantileChart = cQb
+      this.observeChart(elQb, cQb)
+      const qSeries = []
+      const qKeys = Object.keys(qb.series || {})
+      qKeys.forEach((k, i) => {
+        const s = qb.series[k]
+        const col = colors[i % colors.length]
+        qSeries.push({
+          name: 'P50 · ' + k + 'M', type: 'line', smooth: true, symbol: 'none',
+          lineStyle: { width: 1.8 }, itemStyle: { color: col },
+          data: (s.p50 || []).map(pct)
+        })
+        qSeries.push({
+          name: 'P10-P90 · ' + k + 'M', type: 'line', smooth: true, symbol: 'none',
+          lineStyle: { width: 0 }, itemStyle: { color: col },
+          areaStyle: { color: col, opacity: 0.12 },
+          stack: 'band-' + k, data: (s.p90 || []).map((v, idx) => pct(v) - pct((s.p10 || [])[idx])),
+          tooltip: { show: false }
+        })
+      })
+      cQb.setOption({
+        tooltip: { trigger: 'axis' },
+        legend: { top: 0, textStyle: { fontSize: 10 } },
+        grid: { left: 58, right: 24, top: 32, bottom: 34 },
+        xAxis: { type: 'category', data: (qb.months || []), name: '月份', nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10 } },
+        yAxis: { type: 'value', name: '收益率 %', nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10, formatter: v => v.toFixed(2) } },
+        series: qSeries
+      })
+
+      // ④ 期限结构
+      if (this.termStructureChart) this.termStructureChart.dispose()
+      const cTs = echarts.init(elTs)
+      this.termStructureChart = cTs
+      this.observeChart(elTs, cTs)
+      const tsMonths = ts.months || []
+      cTs.setOption({
+        tooltip: { trigger: 'axis' },
+        legend: { top: 0, textStyle: { fontSize: 10 } },
+        grid: { left: 58, right: 24, top: 32, bottom: 34 },
+        xAxis: { type: 'category', data: (ts.tenors || []), name: '期限(月)', nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10 } },
+        yAxis: { type: 'value', name: '收益率 %', nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10, formatter: v => v.toFixed(2) } },
+        series: tsMonths.map((m, i) => ({
+          name: 'M' + m,
+          type: 'line', smooth: true, symbol: 'none',
+          lineStyle: { width: 1.8 },
+          itemStyle: { color: colors[i % colors.length] },
+          data: ((ts.curves || {})[String(m)] || []).map(pct)
+        }))
+      })
+
+      // ⑤ 因子序列
+      if (this.factorChart) this.factorChart.dispose()
+      const cFa = echarts.init(elFa)
+      this.factorChart = cFa
+      this.observeChart(elFa, cFa)
+      cFa.setOption({
+        tooltip: { trigger: 'axis' },
+        legend: { top: 0, textStyle: { fontSize: 10 } },
+        grid: { left: 56, right: 20, top: 32, bottom: 34 },
+        xAxis: { type: 'category', data: (fs.months || []), name: '月份', nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10 } },
+        yAxis: { type: 'value', name: '因子值', nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10 } },
+        series: (fs.names || []).map((nm, i) => ({
+          name: nm, type: 'line', smooth: true, symbol: 'none',
+          lineStyle: { width: 1.8 },
+          itemStyle: { color: colors[i % colors.length] },
+          data: ((fs.values || [])[i] || [])
+        }))
+      })
+    },
+
+    /**
+     * <p>小数 → 百分比字符串</p>
+     *
+     * @param {number} v 小数 (如 0.017)
+     * @returns {string} 如 "1.705%"
+     */
+    fmtPct(v) {
+      if (v == null) return '-'
+      return (Number(v) * 100).toFixed(3) + '%'
+    },
+    /**
+     * <p>字节数 → 可读大小</p>
+     *
+     * @param {number} b 字节
+     * @returns {string} 如 "1.1 MB"
+     */
+    fmtBytes(b) {
+      if (b == null) return '-'
+      const u = ['B', 'KB', 'MB', 'GB']
+      let i = 0; let n = Number(b)
+      while (n >= 1024 && i < u.length - 1) { n /= 1024; i++ }
+      return n.toFixed(i === 0 ? 0 : 1) + ' ' + u[i]
+    },
+    /**
+     * <p>PCA 因子含义说明</p>
+     *
+     * @param {string} label 因子标签
+     * @returns {string} 说明
+     */
+    factorDesc(label) {
+      return ({
+        '利率水平': '整体利率中枢的平移方向',
+        '期限斜率': '短端与长端利差的变化方向',
+        '曲度': '曲线弯曲程度的变化方向'
+      })[label] || '—'
     }
   },
 
@@ -819,7 +1391,12 @@ export default {
       else if (v === 'runs') this.loadAllRuns()
       else if (v === 'scenarios') this.loadScenarios()
       else if (v === 'cache') this.loadCache()
-    }
+      else if (v === 'generate') this.loadPackages()
+      else if (v === 'analysis') { this.loadPackages(); this.$nextTick(this.renderAnalysis) }
+    },
+    anaCurveLimit() { this.loadAnalysis() },
+    anaMonth() { this.loadAnalysis() },
+    anaScenario() { this.loadAnalysis() }
   }
 }
 </script>
@@ -829,6 +1406,21 @@ export default {
 .pager { text-align: right; margin-top: 12px; }
 .cache-pre { background: #f5f5f5; padding: 12px; font-size: 12px; max-height: 600px; overflow: auto; }
 .stats-chart { width: 100%; height: 280px; margin-bottom: 12px; }
+
+/* ===== ESG 场景工厂 · 桥接层 ===== */
+.gen-card { margin-bottom: 12px; }
+.gen-title { font-weight: 600; font-size: 13px; color: var(--text-primary, #1f2329); }
+.gen-note { margin-left: 10px; font-size: 11px; color: #8f959e; }
+.pkg-table { margin-top: 2px; }
+.ana-toolbar { margin: 12px 0; align-items: center; }
+.ana-card { margin-bottom: 12px; }
+.ana-title { font-weight: 600; font-size: 13px; color: var(--text-primary, #1f2329); }
+.ana-note { margin-left: 10px; font-size: 11px; color: #8f959e; }
+.ana-chart { width: 100%; }
+.ana-label { margin: 0 6px 0 12px; font-size: 12px; color: #646a73; }
+.ana-val { font-size: 12px; color: #0B6FF2; font-weight: 600; min-width: 34px; display: inline-block; }
+.pkg-meta-title { margin: 14px 0 6px; font-size: 12.5px; font-weight: 600; color: var(--text-primary, #1f2329); }
+.pkg-meta { background: #f5f5f5; padding: 12px; font-size: 11.5px; max-height: 320px; overflow: auto; border-radius: 4px; }
 
 /* 文字按钮下拉触发器（克制蓝） */
 .el-dropdown-link {

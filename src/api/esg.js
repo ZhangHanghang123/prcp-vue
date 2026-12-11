@@ -273,3 +273,66 @@ export function runAll(id) {
 export function caseRun(data = {}) {
   return request({ url: '/esg/case/run', method: 'post', data })
 }
+// ===================== ESG 场景工厂 · 桥接层 =====================
+/**
+ * @file ESG 场景工厂桥接 API
+ * @desc 对应后端 com.prcp.business.esg.controller.EsgBridgeController
+ *       桥接 citideepalm HJM 引擎生成情景包, 并提供 PCA 因子与利率情景四视图分析
+ */
+
+/**
+ * <p>生成情景包 (桥接 citideepalm HJM)</p>
+ *
+ * @param {Object} data - { source, start_date, end_date, n_scenarios, seed, initial_date }
+ * @param {number|string} [schemeId] - 关联方案 ID (留痕用)
+ * @returns {Promise<Object>} { package_id, package_code, shape, duration_ms, metadata }
+ */
+export function generatePackage(data, schemeId) {
+  return request({
+    url: '/esg-bridge/generate',
+    method: 'post',
+    params: schemeId ? { scheme_id: schemeId } : {},
+    data
+  })
+}
+
+/**
+ * <p>情景包列表</p>
+ *
+ * @param {Object} [params={}] - { keyword, status, limit }
+ * @returns {Promise<Object>} { items, total }
+ */
+export function listPackages(params = {}) {
+  return request({ url: '/esg-bridge/packages', method: 'get', params })
+}
+
+/**
+ * <p>情景包详情 (含 metadata 口径声明)</p>
+ *
+ * @param {number|string} id - 情景包 ID
+ * @returns {Promise<Object>} 详情
+ */
+export function getPackage(id) {
+  return request({ url: `/esg-bridge/packages/${id}`, method: 'get' })
+}
+
+/**
+ * <p>PCA 因子 (3 主成分 × 180 期限载荷 + 中心路径)</p>
+ *
+ * @param {number|string} id - 情景包 ID
+ * @returns {Promise<Object>} { factors, mean_curve }
+ */
+export function getPackagePca(id) {
+  return request({ url: `/esg-bridge/packages/${id}/pca`, method: 'get' })
+}
+
+/**
+ * <p>利率情景四视图分析</p>
+ *
+ * @param {number|string} id - 情景包 ID
+ * @param {Object} [params={}] - { curve_limit, month, scenario }
+ * @returns {Promise<Object>} { curve_family, quantile_band, term_structure, factor_series }
+ */
+export function getPackageScenarios(id, params = {}) {
+  return request({ url: `/esg-bridge/packages/${id}/scenarios`, method: 'get', params })
+}
