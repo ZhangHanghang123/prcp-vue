@@ -77,10 +77,92 @@
             </el-col>
           </el-row>
 
+          <!-- 单日曲线还原 -->
+          <el-card shadow="never" class="restore-card">
+            <div slot="header">
+              <span class="ana-title">单日曲线还原</span>
+              <span class="ana-note">SVENSSON 参数源按 6 参数还原; 中债 CNYBOND 为真实即期点值, 直接取数不做还原</span>
+            </div>
+            <el-form :model="restoreForm" label-width="80px" size="small" inline>
+              <el-form-item label="数据源">
+                <el-select v-model="restoreForm.source" style="width:170px" @change="onRestoreSourceChange">
+                  <el-option v-for="s in curveSourcesItems" :key="s.source + (s.curveType||'')"
+                             :label="`${s.source}${s.curveType === 'SPOT' ? ' (点值)' : ' (参数)'} (${s.cnt})`"
+                             :value="s.source" />
+                </el-select>
+              </el-form-item>
+              <el-form-item label="曲线日">
+                <el-date-picker v-model="restoreForm.curveDate" type="date" value-format="yyyy-MM-dd"
+                                style="width:150px" @change="onRestoreDateChange" />
+              </el-form-item>
+              <el-form-item label="期限(月)">
+                <el-input v-model="restoreForm.tenorsStr" placeholder="1,3,6,12,24,60,120,360" style="width:230px" />
+              </el-form-item>
+              <el-form-item>
+                <el-button type="primary" icon="el-icon-data-line" :loading="restoreLoading" @click="loadRestore">还原</el-button>
+              </el-form-item>
+            </el-form>
+
+            <el-row :gutter="10" class="restore-stats">
+              <el-col :span="6"><div class="stat-label">短端利率 (1M)</div><div class="stat-value">{{ restoreStat.short }}</div></el-col>
+              <el-col :span="6"><div class="stat-label">长端利率 ({{ restoreStat.longLabel }})</div><div class="stat-value">{{ restoreStat.long }}</div></el-col>
+              <el-col :span="6"><div class="stat-label">期限溢价 (长端−短端)</div><div class="stat-value">{{ restoreStat.slope }}</div></el-col>
+              <el-col :span="6"><div class="stat-label">期限点数</div><div class="stat-value">{{ restoreStat.pointCount }}</div></el-col>
+            </el-row>
+
+            <el-row :gutter="12">
+              <el-col :span="14">
+                <div ref="curveChart" class="curve-chart"></div>
+              </el-col>
+              <el-col :span="10">
+                <div class="param-title">{{ restoreStat.curveType === 'SPOT' ? '点值口径 · 无 Svensson 参数' : 'Svensson 6 参数' }}</div>
+                <el-table v-if="restoreStat.curveType !== 'SPOT'" :data="restoreParams" size="mini" border>
+                  <el-table-column label="参数" width="110" prop="label" />
+                  <el-table-column label="值" width="100">
+                    <template slot-scope="s">{{ Number(s.row.value).toFixed(4) }}</template>
+                  </el-table-column>
+                  <el-table-column label="含义" prop="desc" />
+                </el-table>
+                <div v-else class="param-desc">
+                  该源为即期点值口径 (真实中债国债收益率曲线), 不含 Svensson 参数;
+                  下方「各期限即期利率」即为其真实收益率。
+                </div>
+              </el-col>
+            </el-row>
+
+            <div class="param-title">各期限即期利率</div>
+            <el-table :data="restorePointRows" size="mini" border max-height="260">
+              <el-table-column label="期限(月)" width="110" prop="tenorMonths" />
+              <el-table-column label="即期收益率" width="130">
+                <template slot-scope="s">{{ s.row.spotPercent != null ? Number(s.row.spotPercent).toFixed(4) + '%' : '-' }}</template>
+              </el-table-column>
+              <el-table-column label="口径" prop="curveType">
+                <template slot-scope="s">
+                  <el-tag size="mini" effect="plain">{{ s.row.curveType === 'SPOT' ? '点值' : '参数还原' }}</el-tag>
+                </template>
+              </el-table-column>
+            </el-table>
+          </el-card>
+
           <el-table :data="curves" stripe size="small" border>
             <el-table-column prop="id" label="ID" width="60" />
             <el-table-column prop="curveDate" label="曲线日" width="120" />
-            <el-table-column prop="source" label="数据源" width="100" />
+            <el-table-column prop="source" label="数据源" width="130">
+              <template slot-scope="s">
+                {{ s.row.source }}
+                <el-tag v-if="s.row.curveType === 'SPOT'" size="mini" type="info" effect="plain">点值</el-tag>
+                <el-tag v-else size="mini" type="warning" effect="plain">参数</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="期限(月)" width="90">
+              <template slot-scope="s">{{ s.row.tenorMonths != null ? s.row.tenorMonths : '-' }}</template>
+            </el-table-column>
+            <el-table-column label="即期利率" width="100">
+              <template slot-scope="s">
+                <span v-if="s.row.spotPercent != null">{{ Number(s.row.spotPercent).toFixed(4) }}%</span>
+                <span v-else>-</span>
+              </template>
+            </el-table-column>
             <el-table-column prop="theta0" label="θ₀" width="80" />
             <el-table-column prop="theta1" label="θ₁" width="80" />
             <el-table-column prop="theta2" label="θ₂" width="80" />
@@ -553,6 +635,12 @@ export default {
       curveDialog: { visible: false, form: this._emptyCurveForm() },
       bulkDialog: { visible: false, json: '' },
       ratesDialog: { visible: false, curveDate: '2024-01-15', source: 'ECB', tenors: '1,3,6,12,24,60,120', result: [] },
+      // ===== 单日曲线还原 =====
+      restoreForm: { source: 'ECB', curveDate: '', tenorsStr: '1,3,6,12,24,60,120,360' },
+      restoreLoading: false,
+      restoreStat: { short: '-', long: '-', longLabel: '30Y', slope: '-', pointCount: 0, curveType: 'SVENSSON' },
+      restoreParams: [],
+      restorePointRows: [],
       // ===== 运行历史 =====
       runFilter: { schemeId: null, runType: '' },
       allRuns: [],
@@ -606,8 +694,8 @@ export default {
   beforeDestroy() {
     if (this._onWinResize) window.removeEventListener('resize', this._onWinResize)
     if (this._ro) { this._ro.disconnect(); this._ro = null }
-    ;[this.pcaChart, this.curveFamilyChart, this.quantileChart, this.termStructureChart, this.factorChart]
-      .forEach(c => { if (c) c.dispose() })
+    ;[this.pcaChart, this.curveFamilyChart, this.quantileChart, this.termStructureChart,
+      this.factorChart, this.curveChart].forEach(c => { if (c) c.dispose() })
   },
 
   methods: {
@@ -841,7 +929,167 @@ export default {
     },
     /** 加载曲线数据源汇总 (用于筛选下拉) */
     async loadCurveSources() {
-      try { const r = await api.curveSources(); this.curveSourcesItems = r.items || [] } catch (e) {}
+      try {
+        const r = await api.curveSources()
+        this.curveSourcesItems = r.items || []
+        // 默认源: 优先 ECB (参数数据最全), 否则取第一个
+        if (!this.restoreForm.source || !this.curveSourcesItems.length) {
+          const prefer = this.curveSourcesItems.find(x => x.source === 'ECB')
+          this.restoreForm.source = prefer ? prefer.source
+            : (this.curveSourcesItems[0] && this.curveSourcesItems[0].source) || 'ECB'
+        }
+        // 切到该源最新可用日, 避免落在无数据的日期上
+        this.onRestoreSourceChange(this.restoreForm.source)
+      } catch (e) {}
+    },
+
+    /**
+     * <p>切换还原数据源 → 日期自动跳到该源最新可用日</p>
+     *
+     * @param {string} src 数据源
+     * @returns {void}
+     */
+    onRestoreSourceChange(src) {
+      const hit = this.curveSourcesItems.find(x => x.source === src)
+      if (hit && hit.maxDate) {
+        this.restoreForm.curveDate = String(hit.maxDate).slice(0, 10)
+        this.loadRestore()
+      }
+    },
+
+    /**
+     * <p>切换曲线日 → 自动重新还原</p>
+     *
+     * @returns {void}
+     */
+    onRestoreDateChange() {
+      if (this.restoreForm.curveDate) this.loadRestore()
+    },
+
+    /**
+     * <p>单日曲线还原 —— SVENSSON 按参数还原, SPOT 直接取点值</p>
+     *
+     * @returns {Promise<void>}
+     */
+    async loadRestore() {
+      const { curveDate, source, tenorsStr } = this.restoreForm
+      if (!curveDate) { this.$message.warning('请选择曲线日'); return }
+      const tenors = String(tenorsStr || '').split(',').map(x => parseInt(x.trim(), 10)).filter(x => !isNaN(x))
+      if (!tenors.length) { this.$message.warning('请填写期限, 如 1,3,6,12,60,120,360'); return }
+
+      this.restoreLoading = true
+      try {
+        const r = await api.svenssonRates(curveDate, { source, tenors })
+        const item = (r && r.items && r.items[0]) || null
+        if (!item) { this.$message.warning('该日期 / 数据源无曲线数据'); return }
+
+        const pct = (item.ratesPct || []).map(v => v == null ? null : Number(v))
+        const tenorsOut = item.tenorsMonths || tenors
+        const shortV = pct[0]
+        const longV = pct[pct.length - 1]
+        const longLabel = tenorsOut.length ? (tenorsOut[tenorsOut.length - 1] >= 120
+          ? Math.round(tenorsOut[tenorsOut.length - 1] / 12) + 'Y' : tenorsOut[tenorsOut.length - 1] + 'M') : '-'
+
+        this.restoreStat = {
+          short: shortV == null ? '-' : shortV.toFixed(4) + '%',
+          long: longV == null ? '-' : longV.toFixed(4) + '%',
+          longLabel,
+          slope: (shortV == null || longV == null) ? '-' : (longV - shortV).toFixed(4) + '%',
+          pointCount: (item.pointRows && item.pointRows.length) || pct.filter(v => v != null).length,
+          curveType: item.curveType || 'SVENSSON'
+        }
+
+        // 6 参数 (仅 SVENSSON 口径)
+        const P = item.params || null
+        this.restoreParams = P ? [
+          { label: P.theta0Label || 'θ₀ 水平', value: P.theta0, desc: '曲线远端趋于的长期利率水平' },
+          { label: P.theta1Label || 'θ₁ 斜率', value: P.theta1, desc: '短端与长端的倾斜方向' },
+          { label: P.theta2Label || 'θ₂ 第一曲度', value: P.theta2, desc: '曲线中段弯曲程度' },
+          { label: P.theta3Label || 'θ₃ 第二曲度', value: P.theta3, desc: '第二段弯曲 (复杂曲线用)' },
+          { label: P.lambda1Label || 'λ₁ 衰减1', value: P.lambda1, desc: '斜率项衰减速度, 越大衰减越慢' },
+          { label: P.lambda2Label || 'λ₂ 衰减2', value: P.lambda2, desc: '曲度项衰减速度' }
+        ] : []
+
+        // 各期限明细: SPOT 取库里的点值行; SVENSSON 用还原结果
+        if (item.pointRows && item.pointRows.length) {
+          this.restorePointRows = item.pointRows.map(x => ({
+            tenorMonths: x.tenorMonths,
+            spotPercent: x.spotPercent,
+            curveType: 'SPOT'
+          }))
+        } else {
+          this.restorePointRows = tenorsOut.map((t, i) => ({
+            tenorMonths: t,
+            spotPercent: pct[i],
+            curveType: 'SVENSSON'
+          }))
+        }
+
+        this.$nextTick(this.renderCurve)
+      } catch (e) {
+        this.$message.error('曲线还原失败: ' + (e.message || ''))
+      } finally {
+        this.restoreLoading = false
+      }
+    },
+
+    /**
+     * <p>渲染收益率曲线图</p>
+     *
+     * @returns {Promise<void>}
+     */
+    async renderCurve() {
+      const el = this.$refs.curveChart
+      if (!el) return
+      const echarts = await import('echarts')
+      if (this.curveChart) this.curveChart.dispose()
+      const chart = echarts.init(el)
+      this.curveChart = chart
+
+      const rows = this.restorePointRows || []
+      const data = rows.map(r => ({
+        value: [r.tenorMonths, r.spotPercent == null ? null : Number(r.spotPercent)],
+        itemStyle: { color: '#13c2c2' }
+      }))
+
+      chart.setOption({
+        tooltip: {
+          trigger: 'axis',
+          formatter: (params) => {
+            const p = params[0]
+            return `期限 ${p.value[0]} 月<br/><b>${Number(p.value[1]).toFixed(4)}%</b>`
+          }
+        },
+        legend: { bottom: 0, textStyle: { fontSize: 10 } },
+        grid: { left: 62, right: 24, top: 24, bottom: 46 },
+        xAxis: {
+          type: 'category',
+          boundaryGap: false,
+          data: rows.map(r => r.tenorMonths + 'M'),
+          name: '期限(月)',
+          nameLocation: 'middle',
+          nameGap: 26,
+          nameTextStyle: { fontSize: 10 },
+          axisLabel: { fontSize: 10 }
+        },
+        yAxis: {
+          type: 'value',
+          name: '利率 (%)',
+          nameTextStyle: { fontSize: 10 },
+          axisLabel: { fontSize: 10, formatter: v => v.toFixed(2) + '%' }
+        },
+        series: [{
+          type: 'line',
+          data,
+          smooth: true,
+          symbol: 'circle',
+          symbolSize: 6,
+          lineStyle: { width: 2.5, color: '#13c2c2' },
+          itemStyle: { color: '#13c2c2' },
+          areaStyle: { color: 'rgba(19,194,194,0.10)' }
+        }]
+      })
+      this.observeChart(el, chart)
     },
     /** 打开新增曲线弹窗 */
     openCurveDialog() {
@@ -1137,8 +1385,8 @@ export default {
      * @returns {void}
      */
     resizeCharts() {
-      ;[this.pcaChart, this.curveFamilyChart, this.quantileChart, this.termStructureChart, this.factorChart]
-        .forEach(c => { if (c) { try { c.resize() } catch (e) { /* ignore */ } } })
+      ;[this.pcaChart, this.curveFamilyChart, this.quantileChart, this.termStructureChart,
+        this.factorChart, this.curveChart].forEach(c => { if (c) { try { c.resize() } catch (e) { /* ignore */ } } })
     },
 
     /**
@@ -1411,6 +1659,15 @@ export default {
 .pager { text-align: right; margin-top: 12px; }
 .cache-pre { background: #f5f5f5; padding: 12px; font-size: 12px; max-height: 600px; overflow: auto; }
 .stats-chart { width: 100%; height: 280px; margin-bottom: 12px; }
+
+/* ===== 单日曲线还原 ===== */
+.restore-card { margin-bottom: 12px; }
+.restore-stats { margin: 4px 0 12px; }
+.stat-label { font-size: 11px; color: #8f959e; }
+.stat-value { font-size: 16px; font-weight: 600; color: var(--text-primary, #1f2329); margin-top: 2px; }
+.curve-chart { width: 100%; height: 300px; }
+.param-title { font-size: 12.5px; font-weight: 600; margin: 10px 0 6px; color: var(--text-primary, #1f2329); }
+.param-desc { font-size: 11.5px; color: #8f959e; line-height: 1.7; padding: 8px 4px; }
 
 /* ===== ESG 场景工厂 · 桥接层 ===== */
 .legacy-hint { font-size: 11px; color: #F6903D; }
