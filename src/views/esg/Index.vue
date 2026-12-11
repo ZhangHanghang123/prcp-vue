@@ -18,7 +18,7 @@
             </el-col>
             <el-col :span="8" style="text-align:right">
               <el-button type="primary" icon="el-icon-plus" @click="openSchemeDialog()">新建方案</el-button>
-              <el-button icon="el-icon-magic-stick" @click="onCaseRun">一键演示</el-button>
+              <el-button icon="el-icon-magic-stick" @click="onQuickDemo">一键演示</el-button>
             </el-col>
           </el-row>
 
@@ -49,6 +49,9 @@
                     <i class="el-icon-video-play"></i> 执行<i class="el-icon-arrow-down el-icon--right"></i>
                   </span>
                   <el-dropdown-menu slot="dropdown">
+                    <el-dropdown-item disabled>
+                      <span class="legacy-hint">旧版自研 HJM 链路（已弃用，请用「🎬 情景生成」）</span>
+                    </el-dropdown-item>
                     <el-dropdown-item command="fit-pca" icon="el-icon-data-line">1️⃣ PCA 拟合</el-dropdown-item>
                     <el-dropdown-item command="generate-hjm" icon="el-icon-magic-stick">2️⃣ HJM 生成</el-dropdown-item>
                     <el-dropdown-item command="generate" icon="el-icon-folder">3️⃣ 情景集</el-dropdown-item>
@@ -519,7 +522,9 @@ import * as api from '@/api/esg'
  *         3) 运行历史 - PCA 拟合 / HJM 生成 / 情景集生成 三类历史
  *         4) 情景集 - 情景集列表 (nScenarios × nSteps × nMaturities) + 统计 + 下载
  *         5) 缓存诊断 - 内存缓存状态 JSON 展示
- *       一键演示 = 创建 PRCP_ESG_DEMO_001 方案并跑三步 (PCA → HJM → 情景集)。
+ *       一键演示 = 走「🎬 情景生成」桥接 citideepalm HJM 引擎, 生成情景包并跳转到「📊 结果分析」。
+ *       ⚠️ 旧的「执行」下拉 (fit-pca / generate-hjm / generate / run-all) 是 Java 版自研 HJM 链路,
+ *          已被 ESG 场景工厂取代, 仅保留历史兼容, 新功能请走「🎬 情景生成」。
  *
  * @author zhanghh
  * @since 2026-10-09
@@ -531,7 +536,7 @@ import * as api from '@/api/esg'
  *   DELETE /esg/scheme/{id}                                    - 删除方案
  *   POST   /esg/scheme/{id}/clone                              - 克隆方案
  *   POST   /esg/scheme/{id}/fit-pca    | run-all | generate-hjm | generate-scenarios - 执行
- *   POST   /esg/case-run                                       - 一键演示
+ *   POST   /esg-bridge/generate                                 - 情景生成 (新版, 桥接 citideepalm)
  *   GET    /esg/curve?source=&startDate=&endDate=              - 曲线列表
  *   GET    /esg/curve/sources                                  - 曲线数据源汇总
  *   POST   /esg/curve                                          - 新增/更新单条 (upsert)
@@ -807,17 +812,37 @@ export default {
     },
 
     /**
-     * <p>一键演示: 创建/复用 PRCP_ESG_DEMO_001 方案并跑三步</p>
+     * <p>一键演示: 走「🎬 情景生成」桥接引擎生成情景包, 完成后跳到「📊 结果分析」</p>
      *
      * @returns {Promise<void>}
      */
-    async onCaseRun() {
-      try { await this.$confirm('一键演示将创建/复用 PRCP_ESG_DEMO_001 方案并跑三步，是否继续?', '确认', { type: 'info' }) } catch (e) { return }
+    async onQuickDemo() {
       try {
-        const resp = await api.caseRun({})
-        this.$message.success(`一键演示完成：scenarioCode=${resp.scenarioCode}, scId=${resp.scId}`)
-        this.loadSchemes()
-      } catch (e) { this.$message.error('演示失败: ' + (e.message || '')) }
+        await this.$confirm(
+          '一键演示将用 CNYBOND 真实中债曲线生成一个情景包 (20 情景), 并跳转到结果分析。是否继续?',
+          '确认', { type: 'info' }
+        )
+      } catch (e) { return }
+      this.generating = true
+      try {
+        const r = await api.generatePackage({
+          source: 'CNYBOND',
+          start_date: '2023-01-01',
+          end_date: '2025-12-31',
+          n_scenarios: 20,
+          seed: 42
+        })
+        const shape = (r && r.shape) || []
+        this.$message.success(`演示完成: ${r.package_code} · ${shape.join('×')}`)
+        await this.loadPackages()
+        this.analysisPkgId = r.package_id
+        this.activeTab = 'analysis'
+        await this.onPkgChange(r.package_id)
+      } catch (e) {
+        this.$message.error('演示失败: ' + (e.message || ''))
+      } finally {
+        this.generating = false
+      }
     },
 
     // ===== 曲线 =====
@@ -1408,6 +1433,7 @@ export default {
 .stats-chart { width: 100%; height: 280px; margin-bottom: 12px; }
 
 /* ===== ESG 场景工厂 · 桥接层 ===== */
+.legacy-hint { font-size: 11px; color: #F6903D; }
 .gen-card { margin-bottom: 12px; }
 .gen-title { font-weight: 600; font-size: 13px; color: var(--text-primary, #1f2329); }
 .gen-note { margin-left: 10px; font-size: 11px; color: #8f959e; }
