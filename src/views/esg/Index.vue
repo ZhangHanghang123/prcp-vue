@@ -1075,7 +1075,12 @@ export default {
     async onPkgDownload(cmd, row) {
       const format = cmd === 'npz' ? 'npz' : 'csv'
       const scenarios = cmd === 'csv1' ? 1 : null
-      const loading = this.$loading({ lock: true, text: '正在生成导出文件, 请稍候…', background: '#fff' })
+      const tip = format === 'csv'
+        ? (scenarios === 1
+            ? '正在生成第 1 个情景的 CSV, 请稍候…'
+            : '正在生成全量 CSV (约 12MB / 数十万行), 视网络需十几秒…')
+        : '正在生成 NPZ 数值包, 请稍候…'
+      const loading = this.$loading({ lock: true, text: tip, background: '#fff' })
       try {
         const blob = await api.downloadPackage(row.id, format, scenarios)
         // 后端出错时也会返回 blob (内容是 JSON 错误体), 这里识别一下

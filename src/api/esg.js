@@ -190,7 +190,10 @@ export function downloadPackage(packageId, format, scenarios, months) {
     url: `/esg-bridge/packages/${packageId}/download`,
     method: 'get',
     params,
-    responseType: 'blob'
+    responseType: 'blob',
+    // 下载不走全局 30s 超时 —— 全量 CSV 约 12MB / 生成数秒, 传输在弱网下可能超 30s,
+    // 超时会被拦截器判成失败。置 0 表示不限时, 由 nginx proxy_read_timeout(120s) 兜底。
+    timeout: 0
   })
 }
 
