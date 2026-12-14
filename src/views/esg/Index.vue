@@ -341,7 +341,7 @@
           <!-- ③ 分位数带 -->
           <el-card shadow="never" class="ana-card">
             <div slot="header"><span class="ana-title">③ 分位数带</span>
-              <span class="ana-note">横轴月份 · 纵轴收益率 · P10-P90 阴影带</span>
+              <span class="ana-note">横轴月份 · 纵轴收益率 · 每条 P50 中位数线周围的同色阴影 = 该期限的 P10–P90 区间</span>
             </div>
             <div class="ana-help">
                           <div class="ana-help-head" @click="toggleHelp('band')">
@@ -1349,30 +1349,53 @@ export default {
       const cQb = echarts.init(elQb)
       this.quantileChart = cQb
       this.observeChart(elQb, cQb)
+      // 分位数带: 每个期限 3 个 series
+      //   ① __base-k  底座 = P10 (不填充, 不可交互)
+      //   ② P10-P90   填充 = P90 - P10, 与底座同 stack → 填充区恰为 P10→P90
+      //   ③ P50       中位数线 (画在最上层)
+      // ⚠️ 早期实现只给了差值没有底座, ECharts 从 y=0 起填充, 画成「0→差值」的灰块,
+      //    位置完全错 (360M 应在 1.78%~2.96%, 实际画在 0~1.18%)。
       const qSeries = []
       const qKeys = Object.keys(qb.series || {})
-      qKeys.forEach((k, i) => {
+      const qLegend = []
+      // 长周期先画 (下层), 短周期后画 (上层) —— 短端窄带不被长端宽带盖住
+      const qOrdered = [...qKeys].sort((a, b) => Number(b) - Number(a))
+      qOrdered.forEach((k) => {
         const s = qb.series[k]
-        const col = colors[i % colors.length]
+        const col = colors[qKeys.indexOf(k) % colors.length]
+        const p10 = (s.p10 || []).map(pct)
+        const p50 = (s.p50 || []).map(pct)
+        const p90 = (s.p90 || []).map(pct)
+        // ① 底座
+        qSeries.push({
+          name: '__base-' + k, type: 'line', stack: 'band-' + k, symbol: 'none',
+          lineStyle: { width: 0 }, itemStyle: { color: col },
+          areaStyle: { color: col, opacity: 0 },
+          silent: true, tooltip: { show: false }, legendHoverLink: false,
+          data: p10
+        })
+        // ② 带子
+        qSeries.push({
+          name: 'P10-P90 · ' + k + 'M', type: 'line', stack: 'band-' + k, symbol: 'none',
+          lineStyle: { width: 0 }, itemStyle: { color: col },
+          areaStyle: { color: col, opacity: 0.16 },
+          silent: true, tooltip: { show: false },
+          data: p90.map((v, i) => (p10[i] == null ? null : v - p10[i]))
+        })
+        // ③ 中位数线
         qSeries.push({
           name: 'P50 · ' + k + 'M', type: 'line', smooth: true, symbol: 'none',
           lineStyle: { width: 1.8 }, itemStyle: { color: col },
-          data: (s.p50 || []).map(pct)
+          data: p50
         })
-        qSeries.push({
-          name: 'P10-P90 · ' + k + 'M', type: 'line', smooth: true, symbol: 'none',
-          lineStyle: { width: 0 }, itemStyle: { color: col },
-          areaStyle: { color: col, opacity: 0.12 },
-          stack: 'band-' + k, data: (s.p90 || []).map((v, idx) => pct(v) - pct((s.p10 || [])[idx])),
-          tooltip: { show: false }
-        })
+        qLegend.push('P50 · ' + k + 'M')
       })
       cQb.setOption({
         tooltip: { trigger: 'axis' },
-        legend: { top: 0, textStyle: { fontSize: 10 } },
+        legend: { top: 0, textStyle: { fontSize: 10 }, data: qLegend },
         grid: { left: 58, right: 24, top: 32, bottom: 34 },
         xAxis: { type: 'category', data: (qb.months || []), name: '月份', nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10 } },
-        yAxis: { type: 'value', name: '收益率 %', nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10, formatter: v => v.toFixed(2) } },
+        yAxis: { type: 'value', scale: true, name: '收益率 %', nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10, formatter: v => v.toFixed(2) } },
         series: qSeries
       })
 
