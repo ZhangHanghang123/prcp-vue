@@ -114,7 +114,6 @@
           </el-card>
 
           <div class="ana-note" style="margin: 2px 0 6px">原始曲线值清单 (曲线日 × 期限 × 即期收益率)</div>
-          <div class="ana-note" style="margin: 2px 0 6px">原始曲线值清单 (曲线日 × 期限 × 即期收益率)</div>
           <el-table :data="curves" stripe size="small" border>
             <el-table-column prop="id" label="ID" width="60" />
             <el-table-column prop="curveDate" label="曲线日" width="120" />
@@ -285,6 +284,19 @@
             <div slot="header"><span class="ana-title">① PCA 因子分解</span>
               <span class="ana-note" v-if="pcaFactors.length">{{ pcaFactors.length }} 个主成分 · 载荷 × {{ (pcaFactors[0] && pcaFactors[0].loadings || []).length }} 期限</span>
             </div>
+            <div class="ana-help">
+                          <div class="ana-help-head" @click="toggleHelp('pca')">
+                            <i class="el-icon-question"></i>
+                            <span class="ana-help-sum">{{ helpText.pca.summary }}</span>
+                            <i class="el-icon-arrow-right ana-help-arrow" :class="{ 'is-open': helpOpen.pca }"></i>
+                          </div>
+                          <div class="ana-help-body" v-show="helpOpen.pca">
+                            <div class="ana-help-row"><span class="ana-help-k">这是什么</span><span class="ana-help-v">{{ helpText.pca.what }}</span></div>
+                            <div class="ana-help-row"><span class="ana-help-k">怎么看</span><span class="ana-help-v">{{ helpText.pca.how }}</span></div>
+                            <div class="ana-help-row"><span class="ana-help-k">怎么用</span><span class="ana-help-v">{{ helpText.pca.use }}</span></div>
+                            <div class="ana-help-row ana-help-warn"><span class="ana-help-k">注意</span><span class="ana-help-v">{{ helpText.pca.warn }}</span></div>
+                          </div>
+                        </div>
             <el-row :gutter="12">
               <el-col :span="10">
                 <div ref="pcaChart" class="ana-chart" style="height:280px"></div>
@@ -310,6 +322,19 @@
             <div slot="header"><span class="ana-title">② 情景曲线族</span>
               <span class="ana-note">横轴期限(月) · 纵轴收益率 · 固定月份 M{{ anaMonth }}</span>
             </div>
+            <div class="ana-help">
+                          <div class="ana-help-head" @click="toggleHelp('curve')">
+                            <i class="el-icon-question"></i>
+                            <span class="ana-help-sum">{{ helpText.curve.summary }}</span>
+                            <i class="el-icon-arrow-right ana-help-arrow" :class="{ 'is-open': helpOpen.curve }"></i>
+                          </div>
+                          <div class="ana-help-body" v-show="helpOpen.curve">
+                            <div class="ana-help-row"><span class="ana-help-k">这是什么</span><span class="ana-help-v">{{ helpText.curve.what }}</span></div>
+                            <div class="ana-help-row"><span class="ana-help-k">怎么看</span><span class="ana-help-v">{{ helpText.curve.how }}</span></div>
+                            <div class="ana-help-row"><span class="ana-help-k">怎么用</span><span class="ana-help-v">{{ helpText.curve.use }}</span></div>
+                            <div class="ana-help-row ana-help-warn"><span class="ana-help-k">注意</span><span class="ana-help-v">{{ helpText.curve.warn }}</span></div>
+                          </div>
+                        </div>
             <div ref="curveFamilyChart" class="ana-chart" style="height:300px"></div>
           </el-card>
 
@@ -318,6 +343,19 @@
             <div slot="header"><span class="ana-title">③ 分位数带</span>
               <span class="ana-note">横轴月份 · 纵轴收益率 · P10-P90 阴影带</span>
             </div>
+            <div class="ana-help">
+                          <div class="ana-help-head" @click="toggleHelp('band')">
+                            <i class="el-icon-question"></i>
+                            <span class="ana-help-sum">{{ helpText.band.summary }}</span>
+                            <i class="el-icon-arrow-right ana-help-arrow" :class="{ 'is-open': helpOpen.band }"></i>
+                          </div>
+                          <div class="ana-help-body" v-show="helpOpen.band">
+                            <div class="ana-help-row"><span class="ana-help-k">这是什么</span><span class="ana-help-v">{{ helpText.band.what }}</span></div>
+                            <div class="ana-help-row"><span class="ana-help-k">怎么看</span><span class="ana-help-v">{{ helpText.band.how }}</span></div>
+                            <div class="ana-help-row"><span class="ana-help-k">怎么用</span><span class="ana-help-v">{{ helpText.band.use }}</span></div>
+                            <div class="ana-help-row ana-help-warn"><span class="ana-help-k">注意</span><span class="ana-help-v">{{ helpText.band.warn }}</span></div>
+                          </div>
+                        </div>
             <div ref="quantileChart" class="ana-chart" style="height:300px"></div>
           </el-card>
 
@@ -328,6 +366,19 @@
                 <div slot="header"><span class="ana-title">④ 期限结构</span>
                   <span class="ana-note">情景 #{{ anaScenario }} 在代表月份的整条曲线</span>
                 </div>
+                <div class="ana-help">
+                              <div class="ana-help-head" @click="toggleHelp('term')">
+                                <i class="el-icon-question"></i>
+                                <span class="ana-help-sum">{{ helpText.term.summary }}</span>
+                                <i class="el-icon-arrow-right ana-help-arrow" :class="{ 'is-open': helpOpen.term }"></i>
+                              </div>
+                              <div class="ana-help-body" v-show="helpOpen.term">
+                                <div class="ana-help-row"><span class="ana-help-k">这是什么</span><span class="ana-help-v">{{ helpText.term.what }}</span></div>
+                                <div class="ana-help-row"><span class="ana-help-k">怎么看</span><span class="ana-help-v">{{ helpText.term.how }}</span></div>
+                                <div class="ana-help-row"><span class="ana-help-k">怎么用</span><span class="ana-help-v">{{ helpText.term.use }}</span></div>
+                                <div class="ana-help-row ana-help-warn"><span class="ana-help-k">注意</span><span class="ana-help-v">{{ helpText.term.warn }}</span></div>
+                              </div>
+                            </div>
                 <div ref="termStructureChart" class="ana-chart" style="height:280px"></div>
               </el-card>
             </el-col>
@@ -336,6 +387,19 @@
                 <div slot="header"><span class="ana-title">⑤ 因子序列</span>
                   <span class="ana-note">情景 #{{ anaScenario }} 的 3 因子时间序列</span>
                 </div>
+                <div class="ana-help">
+                              <div class="ana-help-head" @click="toggleHelp('factor')">
+                                <i class="el-icon-question"></i>
+                                <span class="ana-help-sum">{{ helpText.factor.summary }}</span>
+                                <i class="el-icon-arrow-right ana-help-arrow" :class="{ 'is-open': helpOpen.factor }"></i>
+                              </div>
+                              <div class="ana-help-body" v-show="helpOpen.factor">
+                                <div class="ana-help-row"><span class="ana-help-k">这是什么</span><span class="ana-help-v">{{ helpText.factor.what }}</span></div>
+                                <div class="ana-help-row"><span class="ana-help-k">怎么看</span><span class="ana-help-v">{{ helpText.factor.how }}</span></div>
+                                <div class="ana-help-row"><span class="ana-help-k">怎么用</span><span class="ana-help-v">{{ helpText.factor.use }}</span></div>
+                                <div class="ana-help-row ana-help-warn"><span class="ana-help-k">注意</span><span class="ana-help-v">{{ helpText.factor.warn }}</span></div>
+                              </div>
+                            </div>
                 <div ref="factorChart" class="ana-chart" style="height:280px"></div>
               </el-card>
             </el-col>
@@ -485,6 +549,84 @@ export default {
       restoreLoading: false,
       restoreStat: { short: '-', long: '-', longLabel: '30Y', slope: '-', pointCount: 0, curveType: 'SPOT' },
       restorePointRows: [],
+      // ===== 结果分析 · 业务说明 =====
+      helpOpen: { pca: false, curve: false, band: false, term: false, factor: false },
+      helpText: {
+        pca: {
+          summary: '把历史收益率曲线拆成 3 个可解释的形状因子 —— 情景模拟本质上就是在这 3 个维度上做随机游走',
+          what: '对标定区间内中债收益率曲线的历史波动做主成分分解, 得到 3 个互相正交的形状因子: 利率水平 (整条曲线上下平移)、期限斜率 (短端与长端的相对倾斜)、曲度 (曲线中段的弯曲)。图中每条实线是某个因子在 180 个期限上的载荷 —— 载荷绝对值越大的期限, 该因子变化时该期限的利率变动越多; 紫色虚线是平均收益率曲线 (中心路径), 即各期限的历史中枢。',
+          how: '① 看某条载荷曲线在哪段期限上隆起 —— 隆起的期限段就是该因子最敏感的地方; ② 看载荷符号 —— 正值表示该因子上升时该期限利率同向上行, 负值则相反; ③ 载荷绝对值最大的期限 = 该因子冲击的主要传导渠道; ④ 右侧表格的「解释方差」说明该因子能解释多少历史波动 —— 利率水平通常在 90% 以上, 意味着利率风险主要是水平风险, 期限结构风险占比较小。',
+          use: '① 风险归因 —— 判断利率风险主要来自水平移动还是期限结构扭曲, 决定对冲工具选择 (利率期货 vs 久期/曲线工具); ② 情景解读 —— 解释某条情景曲线为什么长成那个形状; ③ 传导分析 —— 评估冲击对不同期限资产负债定价的影响差异。',
+          warn: '因子基于历史标定区间拟合, 样本外极端市场 (如流动性危机) 下可能失真; 且因子间正交仅限样本内, 不代表结构性独立。'
+        },
+        curve: {
+          summary: '同一月份下所有情景各自的完整收益率曲线 —— 直观对比曲线形态的分散程度',
+          what: '固定在时间轴上的某一个月份 (顶部滑块可调), 把该月所有情景的整条曲线画在一起。每条线是一个独立情景, 横轴是期限 (1M~360M), 纵轴是该期限的收益率。',
+          how: '① 看分散度 —— 曲线之间纵向拉得越开, 说明该月份的不确定性越高; ② 看形态 —— 若所有曲线同向上方倾斜, 属「平行上移」(整体重定价); 若有的陡有的平, 属「扭曲」(期限结构变化); ③ 看倒挂 —— 出现短端高于长端的曲线代表衰退或紧缩预期情景; ④ 哪段期限的曲线最分散, 风险就集中在那段。',
+          use: '① 估值对冲 —— 按情景族为不同期限的资产负债做配比; ② 压力测试 —— 取最极端的曲线作为压力情景输入; ③ 融资成本区间 —— 估算未来各期限资金成本的分布区间, 供预算参考。',
+          warn: '曲线条数可调 (5/10/20/50), 数量越多曲线越密; 各情景同概率, 不代表发生概率, 不能直接当作概率加权结果使用。'
+        },
+        band: {
+          summary: '每个期限在 37 个月里的 P10–P90 区间 —— 衡量利率不确定性随时间的演化',
+          what: '换一个视角: 不看「某个月有哪些情景」, 而看「每个期限的利率在时间上如何分布」。每个关注期限 (1/3/6/12/24/60/120/240/360 月) 一条带子, 横轴是 37 个月, 纵轴是收益率; 阴影带为 P10–P90 区间, 中间深色线是 P50 中位数。',
+          how: '① 看带宽 —— 带子越宽说明该时点该期限的利率越不确定, 是风险的量化表达; ② 看中心线走势 —— 中位数持续向上或向下走, 是该期限的系统性方向 (不是噪声); ③ 看带宽随时间的变化 —— 先扩后收说明冲击后逐步回归历史中枢, 持续扩张说明不确定性在累积。',
+          use: '① 流动性与融资规划 —— 找出融资成本最不确定的时点, 提前锁价或预留额度; ② 压力边界 —— P10 下沿可作为压力测试的利率输入 (比单取均值更保守); ③ 风险预算 —— 按带宽大小分配限额, 宽的期限给更多额度。',
+          warn: '分位数来自有限的情景样本 (常见 50 条), P10/P90 属经验分位, 样本量小时分位估计本身有误差; 远期月份的不确定性必然大于近期, 属正常现象而非模型缺陷。'
+        },
+        term: {
+          summary: '单个情景在 5 个代表月份的曲线演化 —— 判断是「整体重定价」还是「期限结构扭曲」',
+          what: '固定某一个情景 (顶部「情景」输入框可切换), 把它在第 0 / 6 / 12 / 24 / 36 月的整条曲线叠在一起, 看这条路径上曲线形态如何演变。',
+          how: '① 平行移动 —— 曲线整体上下平移而形状不变, 属纯水平冲击 (利率整体重定价), 久期缺口的影响最直接; ② 枢轴点移动 —— 短端与长端反向变动、曲线绕某点旋转, 属期限结构扭曲; ③ 陡峭化 / 平坦化 —— 曲线变陡或变平, 反映期限溢价的变化 (长端相对短端更贵或更便宜)。',
+          use: '① 资产负债管理 —— 判断重定价型情景对净久期缺口的冲击幅度, 据此调整久期敞口; ② 情景分类 —— 把全部情景归类为「平移型 / 扭曲型」, 便于分组合并与压力测试排序; ③ 汇报沟通 —— 用一个情景的曲线演化向管理层讲清楚利率情景的具体故事。',
+          warn: '仅展示指定的那一个情景; 换情景编号即可对比不同情景的演化路径, 建议结合图②看全族分布。'
+        },
+        factor: {
+          summary: '情景生成过程中 3 个因子的时间路径 —— 揭示这个情景由哪个因子主导',
+          what: '情景包不是直接「随机抽一条曲线」, 而是让 3 个因子 (利率水平 / 期限斜率 / 曲度) 各自做随机游走, 再合成为完整曲线。这张图画的就是这 3 条随机游走轨迹, 横轴是 37 个月, 纵轴是因子值 (0 = 历史中枢)。',
+          how: '① 看主导因子 —— 哪条线振幅最大, 哪个因子主导这个情景; ② 看偏离幅度 —— 因子值离 0 越远说明越极端, 越接近 0 越接近历史常态; ③ 看时序 —— 是全程单向偏离 (持续性冲击) 还是中途拐头 (冲击后回落), 前者对资产负债久期的持续影响更久。',
+          use: '① 情景解读 —— 一句话说清「这个情景是利率上行的 / 陡峭化的 / 衰退倒挂的」, 便于汇报与决策讨论; ② 合理性校验 —— 因子轨迹若超出历史经验范围, 需警惕该情景的极端程度; ③ 风险贡献分解 —— 把一个形态复杂的完整情景拆成 3 个可解释维度。',
+          warn: '因子值是标准化后的偏离量, 无量纲, 只反映方向与相对幅度, 不能直接换算成基点; 路径由随机种子决定, 同一 seed 可复现。'
+        }
+      },
+      // ===== 结果分析 · 业务说明 =====
+      helpOpen: { pca: false, curve: false, band: false, term: false, factor: false },
+      helpText: {
+        pca: {
+          summary: '把历史收益率曲线拆成 3 个可解释的形状因子 —— 情景模拟本质上就是在这 3 个维度上做随机游走',
+          what: '对标定区间内中债收益率曲线的历史波动做主成分分解, 得到 3 个互相正交的形状因子: 利率水平 (整条曲线上下平移)、期限斜率 (短端与长端的相对倾斜)、曲度 (曲线中段的弯曲)。图中每条实线是某个因子在 180 个期限上的载荷 —— 载荷绝对值越大的期限, 该因子变化时该期限的利率变动越多; 紫色虚线是平均收益率曲线 (中心路径), 即各期限的历史中枢。',
+          how: '① 看某条载荷曲线在哪段期限上隆起 —— 隆起的期限段就是该因子最敏感的地方; ② 看载荷符号 —— 正值表示该因子上升时该期限利率同向上行, 负值则相反; ③ 载荷绝对值最大的期限 = 该因子冲击的主要传导渠道; ④ 右侧表格的「解释方差」说明该因子能解释多少历史波动 —— 利率水平通常在 90% 以上, 意味着利率风险主要是水平风险, 期限结构风险占比较小。',
+          use: '① 风险归因 —— 判断利率风险主要来自水平移动还是期限结构扭曲, 决定对冲工具选择 (利率期货 vs 久期/曲线工具); ② 情景解读 —— 解释某条情景曲线为什么长成那个形状; ③ 传导分析 —— 评估冲击对不同期限资产负债定价的影响差异。',
+          warn: '因子基于历史标定区间拟合, 样本外极端市场 (如流动性危机) 下可能失真; 且因子间正交仅限样本内, 不代表结构性独立。'
+        },
+        curve: {
+          summary: '同一月份下所有情景各自的完整收益率曲线 —— 直观对比曲线形态的分散程度',
+          what: '固定在时间轴上的某一个月份 (顶部滑块可调), 把该月所有情景的整条曲线画在一起。每条线是一个独立情景, 横轴是期限 (1M~360M), 纵轴是该期限的收益率。',
+          how: '① 看分散度 —— 曲线之间纵向拉得越开, 说明该月份的不确定性越高; ② 看形态 —— 若所有曲线同向上方倾斜, 属「平行上移」(整体重定价); 若有的陡有的平, 属「扭曲」(期限结构变化); ③ 看倒挂 —— 出现短端高于长端的曲线代表衰退或紧缩预期情景; ④ 哪段期限的曲线最分散, 风险就集中在那段。',
+          use: '① 估值对冲 —— 按情景族为不同期限的资产负债做配比; ② 压力测试 —— 取最极端的曲线作为压力情景输入; ③ 融资成本区间 —— 估算未来各期限资金成本的分布区间, 供预算参考。',
+          warn: '曲线条数可调 (5/10/20/50), 数量越多曲线越密; 各情景同概率, 不代表发生概率, 不能直接当作概率加权结果使用。'
+        },
+        band: {
+          summary: '每个期限在 37 个月里的 P10–P90 区间 —— 衡量利率不确定性随时间的演化',
+          what: '换一个视角: 不看「某个月有哪些情景」, 而看「每个期限的利率在时间上如何分布」。每个关注期限 (1/3/6/12/24/60/120/240/360 月) 一条带子, 横轴是 37 个月, 纵轴是收益率; 阴影带为 P10–P90 区间, 中间深色线是 P50 中位数。',
+          how: '① 看带宽 —— 带子越宽说明该时点该期限的利率越不确定, 是风险的量化表达; ② 看中心线走势 —— 中位数持续向上或向下走, 是该期限的系统性方向 (不是噪声); ③ 看带宽随时间的变化 —— 先扩后收说明冲击后逐步回归历史中枢, 持续扩张说明不确定性在累积。',
+          use: '① 流动性与融资规划 —— 找出融资成本最不确定的时点, 提前锁价或预留额度; ② 压力边界 —— P10 下沿可作为压力测试的利率输入 (比单取均值更保守); ③ 风险预算 —— 按带宽大小分配限额, 宽的期限给更多额度。',
+          warn: '分位数来自有限的情景样本 (常见 50 条), P10/P90 属经验分位, 样本量小时分位估计本身有误差; 远期月份的不确定性必然大于近期, 属正常现象而非模型缺陷。'
+        },
+        term: {
+          summary: '单个情景在 5 个代表月份的曲线演化 —— 判断是「整体重定价」还是「期限结构扭曲」',
+          what: '固定某一个情景 (顶部「情景」输入框可切换), 把它在第 0 / 6 / 12 / 24 / 36 月的整条曲线叠在一起, 看这条路径上曲线形态如何演变。',
+          how: '① 平行移动 —— 曲线整体上下平移而形状不变, 属纯水平冲击 (利率整体重定价), 久期缺口的影响最直接; ② 枢轴点移动 —— 短端与长端反向变动、曲线绕某点旋转, 属期限结构扭曲; ③ 陡峭化 / 平坦化 —— 曲线变陡或变平, 反映期限溢价的变化 (长端相对短端更贵或更便宜)。',
+          use: '① 资产负债管理 —— 判断重定价型情景对净久期缺口的冲击幅度, 据此调整久期敞口; ② 情景分类 —— 把全部情景归类为「平移型 / 扭曲型」, 便于分组合并与压力测试排序; ③ 汇报沟通 —— 用一个情景的曲线演化向管理层讲清楚利率情景的具体故事。',
+          warn: '仅展示指定的那一个情景; 换情景编号即可对比不同情景的演化路径, 建议结合图②看全族分布。'
+        },
+        factor: {
+          summary: '情景生成过程中 3 个因子的时间路径 —— 揭示这个情景由哪个因子主导',
+          what: '情景包不是直接「随机抽一条曲线」, 而是让 3 个因子 (利率水平 / 期限斜率 / 曲度) 各自做随机游走, 再合成为完整曲线。这张图画的就是这 3 条随机游走轨迹, 横轴是 37 个月, 纵轴是因子值 (0 = 历史中枢)。',
+          how: '① 看主导因子 —— 哪条线振幅最大, 哪个因子主导这个情景; ② 看偏离幅度 —— 因子值离 0 越远说明越极端, 越接近 0 越接近历史常态; ③ 看时序 —— 是全程单向偏离 (持续性冲击) 还是中途拐头 (冲击后回落), 前者对资产负债久期的持续影响更久。',
+          use: '① 情景解读 —— 一句话说清「这个情景是利率上行的 / 陡峭化的 / 衰退倒挂的」, 便于汇报与决策讨论; ② 合理性校验 —— 因子轨迹若超出历史经验范围, 需警惕该情景的极端程度; ③ 风险贡献分解 —— 把一个形态复杂的完整情景拆成 3 个可解释维度。',
+          warn: '因子值是标准化后的偏离量, 无量纲, 只反映方向与相对幅度, 不能直接换算成基点; 路径由随机种子决定, 同一 seed 可复现。'
+        }
+      },
       // ===== 运行历史 =====
       runFilter: { schemeId: null, runType: '' },
       allRuns: [],
@@ -972,6 +1114,26 @@ export default {
     },
 
     /**
+     * <p>展开/收起业务说明</p>
+     *
+     * @param {string} key 图标识 (pca/curve/band/term/factor)
+     * @returns {void}
+     */
+    toggleHelp(key) {
+      this.helpOpen[key] = !this.helpOpen[key]
+    },
+
+    /**
+     * <p>展开/收起业务说明</p>
+     *
+     * @param {string} key 图标识 (pca/curve/band/term/factor)
+     * @returns {void}
+     */
+    toggleHelp(key) {
+      this.helpOpen[key] = !this.helpOpen[key]
+    },
+
+    /**
      * <p>统一 resize 所有图表 (窗口尺寸变化 / 布局未稳定时)</p>
      *
      * @returns {void}
@@ -1285,11 +1447,28 @@ export default {
      * @returns {string} 说明
      */
     factorDesc(label) {
-      return ({
-        '利率水平': '整体利率中枢的平移方向',
-        '期限斜率': '短端与长端利差的变化方向',
-        '曲度': '曲线弯曲程度的变化方向'
-      })[label] || '—'
+      // 后端标签格式为「英文 空格 中文」(如 level 水平), 这里做兼容匹配
+      const map = {
+        '利率水平': '整体利率中枢的平移方向 —— 反映全曲线上下移动',
+        '期限斜率': '短端与长端利差的变化方向 —— 反映曲线陡峭化/平坦化',
+        '曲度': '曲线中段弯曲程度的变化方向 —— 反映中段形态扭曲'
+      }
+      if (!label) return '—'
+      if (map[label]) return map[label]
+      // 兼容 "level 水平" / "slope 斜率" / "curvature 曲率" 等带英文前缀的标签
+      for (const key of Object.keys(map)) {
+        if (label.indexOf(key) >= 0) return map[key]
+      }
+      const enMap = {
+        level: '整体利率中枢的平移方向 —— 反映全曲线上下移动',
+        slope: '短端与长端利差的变化方向 —— 反映曲线陡峭化/平坦化',
+        curvature: '曲线中段弯曲程度的变化方向 —— 反映中段形态扭曲'
+      }
+      const en = String(label).toLowerCase()
+      for (const key of Object.keys(enMap)) {
+        if (en.indexOf(key) >= 0) return enMap[key]
+      }
+      return '—'
     }
   },
 
@@ -1334,6 +1513,36 @@ export default {
 .ana-title { font-weight: 600; font-size: 13px; color: var(--text-primary, #1f2329); }
 .ana-note { margin-left: 10px; font-size: 11px; color: #8f959e; }
 .ana-chart { width: 100%; }
+
+/* ===== 结果分析 · 业务说明 ===== */
+.ana-help { margin: 0 0 10px; border: 1px solid #e5e6eb; border-radius: 4px; background: #f7f8fa; }
+.ana-help-head { display: flex; align-items: flex-start; padding: 7px 10px; cursor: pointer; user-select: none; }
+.ana-help-head:hover { background: #eef1f6; }
+.ana-help-head > i.el-icon-question { color: #0B6FF2; margin: 2px 7px 0 0; font-size: 13px; flex-shrink: 0; }
+.ana-help-sum { flex: 1; font-size: 12px; line-height: 1.6; color: #1f2329; }
+.ana-help-arrow { color: #8f959e; margin: 2px 0 0 8px; transition: transform .2s; flex-shrink: 0; }
+.ana-help-arrow.is-open { transform: rotate(90deg); }
+.ana-help-body { padding: 2px 10px 10px; border-top: 1px solid #e5e6eb; background: #fff; }
+.ana-help-row { display: flex; margin-top: 8px; font-size: 12px; line-height: 1.75; }
+.ana-help-k { flex-shrink: 0; width: 52px; color: #0B6FF2; font-weight: 600; }
+.ana-help-v { flex: 1; color: #4e5969; }
+.ana-help-warn .ana-help-k { color: #F6903D; }
+.ana-help-warn .ana-help-v { color: #646a73; }
+
+/* ===== 结果分析 · 业务说明 ===== */
+.ana-help { margin: 0 0 10px; border: 1px solid #e5e6eb; border-radius: 4px; background: #f7f8fa; }
+.ana-help-head { display: flex; align-items: flex-start; padding: 7px 10px; cursor: pointer; user-select: none; }
+.ana-help-head:hover { background: #eef1f6; }
+.ana-help-head > i.el-icon-question { color: #0B6FF2; margin: 2px 7px 0 0; font-size: 13px; flex-shrink: 0; }
+.ana-help-sum { flex: 1; font-size: 12px; line-height: 1.6; color: #1f2329; }
+.ana-help-arrow { color: #8f959e; margin: 2px 0 0 8px; transition: transform .2s; flex-shrink: 0; }
+.ana-help-arrow.is-open { transform: rotate(90deg); }
+.ana-help-body { padding: 2px 10px 10px; border-top: 1px solid #e5e6eb; background: #fff; }
+.ana-help-row { display: flex; margin-top: 8px; font-size: 12px; line-height: 1.75; }
+.ana-help-k { flex-shrink: 0; width: 52px; color: #0B6FF2; font-weight: 600; }
+.ana-help-v { flex: 1; color: #4e5969; }
+.ana-help-warn .ana-help-k { color: #F6903D; }
+.ana-help-warn .ana-help-v { color: #646a73; }
 .ana-label { margin: 0 6px 0 12px; font-size: 12px; color: #646a73; }
 .ana-val { font-size: 12px; color: #0B6FF2; font-weight: 600; min-width: 34px; display: inline-block; }
 .pkg-meta-title { margin: 14px 0 6px; font-size: 12.5px; font-weight: 600; color: var(--text-primary, #1f2329); }
