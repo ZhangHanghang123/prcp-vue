@@ -132,47 +132,6 @@
         </div>
       </el-tab-pane>
 
-      <!-- Tab 3: 运行历史 -->
-      <el-tab-pane label="🔄 运行历史" name="runs">
-        <div v-loading="loading.runs">
-          <el-row :gutter="12" style="margin-bottom:12px">
-            <el-col :span="20">
-              <el-select v-model="runFilter.schemeId" placeholder="按方案筛选" clearable style="width:200px;margin-right:8px" filterable>
-                <el-option v-for="s in schemes" :key="s.id" :label="`${s.schemeCode} - ${s.schemeName}`" :value="s.id" />
-              </el-select>
-              <el-select v-model="runFilter.runType" placeholder="类型" clearable style="width:140px;margin-right:8px">
-                <el-option label="PCA 拟合" value="PCA_FIT" />
-                <el-option label="HJM 生成" value="HJM_GENERATE" />
-                <el-option label="情景集生成" value="SCENARIO_GENERATE" />
-              </el-select>
-              <el-button icon="el-icon-search" @click="loadAllRuns">查询</el-button>
-            </el-col>
-          </el-row>
-
-          <el-table :data="allRuns" stripe size="small" border>
-            <el-table-column prop="id" label="ID" width="60" />
-            <el-table-column prop="schemeCode" label="方案" width="180" />
-            <el-table-column label="类型" width="120">
-              <template slot-scope="s">
-                <el-tag size="mini" :type="runTypeColor(s.row.runType)">{{ runTypeLabel(s.row.runType) }}</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column label="状态" width="80">
-              <template slot-scope="s">
-                <el-tag size="mini" :type="s.row.status==='SUCCESS'?'success':'danger'">{{ s.row.status }}</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column prop="durationMs" label="耗时(ms)" width="100" />
-            <el-table-column prop="createdAt" label="创建时间" width="180" />
-            <el-table-column label="摘要" min-width="200">
-              <template slot-scope="s">
-                <el-button size="mini" type="text" @click="openRunDialog(s.row)">查看详情</el-button>
-              </template>
-            </el-table-column>
-          </el-table>
-        </div>
-      </el-tab-pane>
-
       <!-- Tab 4: 情景集 -->
       <el-tab-pane label="🎬 情景生成" name="generate">
         <div v-loading="loading.packages">
@@ -475,26 +434,7 @@
 
     <!-- 批量导入弹窗 -->
         <!-- 利率还原弹窗 -->
-        <!-- Run 详情弹窗 -->
-    <el-dialog title="Run 详情" :visible.sync="runDialog.visible" width="640px">
-      <el-descriptions :column="2" border size="small" v-if="runDialog.data.id">
-        <el-descriptions-item label="ID">{{ runDialog.data.id }}</el-descriptions-item>
-        <el-descriptions-item label="方案">{{ runDialog.data.schemeCode }}</el-descriptions-item>
-        <el-descriptions-item label="类型">{{ runDialog.data.runType }}</el-descriptions-item>
-        <el-descriptions-item label="状态">{{ runDialog.data.status }}</el-descriptions-item>
-        <el-descriptions-item label="耗时(ms)">{{ runDialog.data.durationMs }}</el-descriptions-item>
-        <el-descriptions-item label="创建时间">{{ runDialog.data.createdAt }}</el-descriptions-item>
-      </el-descriptions>
-      <el-tabs v-if="runDialog.data.id">
-        <el-tab-pane label="Params"><pre>{{ JSON.stringify(runDialog.data.params, null, 2) }}</pre></el-tab-pane>
-        <el-tab-pane label="Output"><pre style="max-height:400px;overflow:auto">{{ JSON.stringify(runDialog.data.output, null, 2) }}</pre></el-tab-pane>
-      </el-tabs>
-      <span slot="footer">
-        <el-button @click="runDialog.visible=false">关闭</el-button>
-      </span>
-    </el-dialog>
-
-    <!-- Scenario Stats 弹窗 -->
+        <!-- Scenario Stats 弹窗 -->
     </el-dialog>
 
   </div>
@@ -504,49 +444,40 @@
 import * as api from '@/api/esg'
 
 /**
- * @file ESG 场景工厂 (情景生成 + 结果分析)
- * @desc 基于 Svensson 曲线的 HJM 模型 + PCA 拟合, 生成多套利率情景。
- *       包含 5 个 Tab:
- *         1) 方案管理 - Svensson 拟合方案 + PCA 因子数 + 情景数 + 月步数 + 期限数组
- *         2) Svensson 曲线 - 每日 θ₀/θ₁/θ₂/θ₃/λ₁/λ₂ 参数 (支持批量导入 + 单日利率还原)
- *         3) 运行历史 - PCA 拟合 / HJM 生成 / 情景集生成 三类历史
- *         4) 情景集 - 情景集列表 (nScenarios × nSteps × nMaturities) + 统计 + 下载
- *         5) 缓存诊断 - 内存缓存状态 JSON 展示
- *       一键演示 = 走「🎬 情景生成」桥接 citideepalm HJM 引擎, 生成情景包并跳转到「📊 结果分析」。
- *       ⚠️ 旧的「执行」下拉 (fit-pca / generate-hjm / generate / run-all) 是 Java 版自研 HJM 链路,
- *          已被 ESG 场景工厂取代, 仅保留历史兼容, 新功能请走「🎬 情景生成」。
- *
- * @author zhanghh
- * @since 2026-10-09
+ * @file ESG 场景工厂 (方案 + 曲线维护 + 情景生成 + 结果分析)
+ * @desc 桥接 citideepalm HJM 引擎生成利率情景包。曲线库只保留 CNYBOND
+ *       中债国债即期曲线 (真实点值, 不做参数还原)。
+ *       包含 4 个 Tab:
+ *         1) 📋 方案管理   - 情景方案 CRUD (克隆/删除)
+ *         2) 📈 曲线维护   - 原始曲线值 (曲线日 × 期限 × 即期收益率) + 期限点值查询
+ *         3) 🎬 情景生成   - 桥接生成情景包 + 结果分析入口 + 情景下载 (CSV/NPZ)
+ *         4) 📊 结果分析   - PCA 因子 / 情景曲线族 / 分位数带 / 期限结构 / 因子序列
+ *                           每个图带业务说明块 (这是什么 / 怎么看 / 怎么用 / 注意)
  *
  * 关联 API:
- *   GET    /esg/scheme?keyword=&status=&page=&pageSize=      - 方案分页
- *   POST   /esg/scheme                                         - 新建方案
- *   PUT    /esg/scheme/{id}                                    - 更新方案
- *   DELETE /esg/scheme/{id}                                    - 删除方案
- *   POST   /esg/scheme/{id}/clone                              - 克隆方案
- *   POST   /esg/scheme/{id}/fit-pca    | run-all | generate-hjm | generate-scenarios - 执行
- *   POST   /esg-bridge/generate                                 - 情景生成 (新版, 桥接 citideepalm)
- *   GET    /esg/curve?source=&startDate=&endDate=              - 曲线列表
- *   GET    /esg/curve/sources                                  - 曲线数据源汇总
- *   POST   /esg/curve                                          - 新增/更新单条 (upsert)
- *   POST   /esg/curve/bulk                                     - 批量导入
- *   POST   /esg/svensson-rates                                 - 单日利率还原
- *   GET    /esg/run?schemeId=&runType=&page=&pageSize=         - 运行历史
- *   GET    /esg/run/{id}                                       - 运行详情
- *   GET    /esg/scenario?schemeId=&page=&pageSize=             - 情景集
- *   GET    /esg/scenario/stats/{scenarioCode}                  - 情景统计
- *   GET    /esg/scenario/download/{scenarioCode}               - 下载
- *   GET    /esg/cache                                          - 缓存信息
+ *   GET    /esg/schemes?keyword=&status=&page=&pageSize=      - 方案分页
+ *   POST   /esg/schemes                                       - 新建方案
+ *   PUT    /esg/schemes/{id}                                  - 更新方案
+ *   DELETE /esg/schemes/{id}                                  - 删除方案
+ *   POST   /esg/schemes/{id}/clone                            - 克隆方案
+ *   GET    /esg/curves?source=&startDate=&endDate=            - 原始曲线值列表
+ *   GET    /esg/curves/sources                                - 曲线分源统计
+ *   GET    /esg/curves/{curveDate}                            - 单日点值
+ *   POST   /esg/curves/{curveDate}/rates                      - 按期限数组取点值
+ *   POST   /esg-bridge/generate                               - 情景生成 (桥接 citideepalm)
+ *   GET    /esg-bridge/packages                                - 情景包列表
+ *   GET    /esg-bridge/packages/{id}                           - 包详情
+ *   GET    /esg-bridge/packages/{id}/pca                       - PCA 因子
+ *   GET    /esg-bridge/packages/{id}/scenarios                - 利率情景四视图
+ *   GET    /esg-bridge/packages/{id}/download?format=csv|npz  - 情景下载
  *
- * 关联组件: 无
  * 关联路由: /esg (group: 利率情景生成器)
  */
 export default {
   data() {
     return {
       activeTab: 'schemes',
-      loading: { schemes: false, curves: false, runs: false, packages: false, analysis: false },
+      loading: { schemes: false, curves: false, packages: false, analysis: false },
       // ===== 方案 =====
       schemeFilter: { keyword: '', status: '' },
       schemes: [],
@@ -643,12 +574,7 @@ export default {
           warn: '因子值是标准化后的偏离量, 无量纲, 只反映方向与相对幅度, 不能直接换算成基点; 路径由随机种子决定, 同一 seed 可复现。'
         }
       },
-      // ===== 运行历史 =====
-      runFilter: { schemeId: null, runType: '' },
-      allRuns: [],
-      runDialog: { visible: false, data: {} },
       // ===== 情景集 =====
-      // ===== 缓存 =====
       // ===== ESG 场景工厂 · 桥接层 =====
       packages: [],
       generating: false,
@@ -675,8 +601,7 @@ export default {
   computed: {
     // 字典映射
     STATUS_TYPES: () => ({ DRAFT: 'info', READY: 'success', ARCHIVED: 'warning' }),
-    STATUS_LABELS: () => ({ DRAFT: '草稿', READY: '就绪', ARCHIVED: '归档' }),
-    RUN_TYPES: () => ({ PCA_FIT: { label: 'PCA 拟合', type: 'primary' }, HJM_GENERATE: { label: 'HJM 生成', type: 'warning' }, SCENARIO_GENERATE: { label: '情景集', type: 'success' } })
+    STATUS_LABELS: () => ({ DRAFT: '草稿', READY: '就绪', ARCHIVED: '归档' })
   },
 
   mounted() {
@@ -722,21 +647,6 @@ export default {
      * @returns {string} 中文标签
      */
     statusLabel(s) { return this.STATUS_LABELS[s] || s },
-    /**
-     * <p>运行类型 → 中文标签</p>
-     *
-     * @param {string} t 类型 (PCA_FIT/HJM_GENERATE/SCENARIO_GENERATE)
-     * @returns {string} 中文标签
-     */
-    runTypeLabel(t) { return this.RUN_TYPES[t] ? this.RUN_TYPES[t].label : t },
-    /**
-     * <p>运行类型 → tag 颜色</p>
-     *
-     * @param {string} t 类型
-     * @returns {string} tag 类型
-     */
-    runTypeColor(t) { return this.RUN_TYPES[t] ? this.RUN_TYPES[t].type : 'info' },
-
     /** 重置方案筛选条件 */
     resetFilter() { this.schemeFilter = { keyword: '', status: '' }; this.loadSchemes() },
 
@@ -1559,7 +1469,6 @@ export default {
   watch: {
     activeTab(v) {
       if (v === 'curves') this.loadCurves()
-      else if (v === 'runs') this.loadAllRuns()
       else if (v === 'scenarios') this.loadScenarios()
       else if (v === 'generate') this.loadPackages()
       else if (v === 'analysis') { this.loadPackages(); this.$nextTick(this.renderAnalysis) }

@@ -115,29 +115,6 @@ export function getCurve(curveDate, source) {
 
 // ===================== Run 历史 =====================
 
-/**
- * <p>查询全 Run 历史 (跨方案)</p>
- *
- * @param {Object} [params] - { schemeId, runType, status, page, size }
- * @returns {Promise<Object>} { items, total }
- */
-export function listAllRuns(params) {
-  return request({ url: '/esg/runs', method: 'get', params })
-}
-
-/**
- * <p>查询 Run 详情</p>
- *
- * @param {number|string} id - Run ID
- * @returns {Promise<Object>} Run 详情
- */
-export function getRun(id) {
-  return request({ url: `/esg/runs/${id}`, method: 'get' })
-}
-
-
-
-
 // ===================== 曲线点值 =====================
 /**
  * <p>按期限数组查询某日的即期点值 (中债曲线, SPOT 口径)</p>
