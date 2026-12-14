@@ -56,6 +56,11 @@ service.interceptors.request.use(
  */
 service.interceptors.response.use(
   response => {
+    // 文件下载 (responseType='blob') 直接透传原始 Blob, 不走 R<T> 解包
+    // —— 否则 res.code 为 undefined, 会被误判为业务错误
+    if (response.config && response.config.responseType === 'blob') {
+      return response.data
+    }
     const res = response.data
     // Java 端 R<T> 格式：{code, msg, data}
     if (res.code !== 0 && res.code !== 200) {

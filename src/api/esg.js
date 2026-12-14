@@ -174,6 +174,27 @@ export function generatePackage(data, schemeId) {
 }
 
 /**
+ * <p>下载情景包 (CSV 明细 / NPZ 数值包)</p>
+ *
+ * @param {number|string} packageId - 情景包 ID
+ * @param {string} format - csv | npz
+ * @param {number} [scenarios] - 只导前 N 个情景 (不传 = 全部)
+ * @param {string} [months] - 只导指定月份索引, 逗号分隔
+ * @returns {Promise<Blob>} 文件二进制
+ */
+export function downloadPackage(packageId, format, scenarios, months) {
+  const params = { format: format || 'csv' }
+  if (scenarios) params.scenarios = scenarios
+  if (months) params.months = months
+  return request({
+    url: `/esg-bridge/packages/${packageId}/download`,
+    method: 'get',
+    params,
+    responseType: 'blob'
+  })
+}
+
+/**
  * <p>情景包列表</p>
  *
  * @param {Object} [params={}] - { keyword, status, limit }

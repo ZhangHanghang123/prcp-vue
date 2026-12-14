@@ -242,7 +242,23 @@
             <el-table-column label="操作" width="140" fixed="right">
               <template slot-scope="s">
                 <el-button size="mini" type="text" icon="el-icon-data-analysis" @click="onAnalyze(s.row)">结果分析</el-button>
-                <el-button size="mini" type="text" icon="el-icon-document" @click="onPkgDetail(s.row)">详情</el-button>
+                <el-dropdown size="mini" trigger="click" @command="c => onPkgDownload(c, s.row)">
+                  <el-button size="mini" type="text" icon="el-icon-download">
+                    情景下载<i class="el-icon-arrow-down el-icon--right"></i>
+                  </el-button>
+                  <el-dropdown-menu slot="dropdown">
+                    <el-dropdown-item command="csv" icon="el-icon-document">
+                      导出 CSV 明细
+                    </el-dropdown-item>
+                    <el-dropdown-item command="npz" icon="el-icon-folder-opened">
+                      导出 NPZ 数值包
+                    </el-dropdown-item>
+                    <el-dropdown-item command="csv1" divided icon="el-icon-s-operation">
+                      仅第 1 个情景 (CSV)
+                    </el-dropdown-item>
+                  </el-dropdown-menu>
+                </el-dropdown>
+                <el-button size="mini" type="text" icon="el-icon-view" @click="onPkgDetail(s.row)">详情</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -1044,6 +1060,46 @@ export default {
         this.pkgDetailDialog = { visible: true, data: d }
       } catch (e) {
         this.$message.error('加载详情失败: ' + (e.message || ''))
+      }
+    },
+
+    /**
+     * <p>情景包下载 —— 导出 CSV 明细 / NPZ 数值包</p>
+     *
+     * <p>菜单命令: csv(全量 CSV) / npz(数值包) / csv1(仅第 1 个情景的 CSV)</p>
+     *
+     * @param {string} cmd 菜单命令
+     * @param {Object} row 情景包行
+     * @returns {Promise<void>}
+     */
+    async onPkgDownload(cmd, row) {
+      const format = cmd === 'npz' ? 'npz' : 'csv'
+      const scenarios = cmd === 'csv1' ? 1 : null
+      const loading = this.$loading({ lock: true, text: '正在生成导出文件, 请稍候…', background: '#fff' })
+      try {
+        const blob = await api.downloadPackage(row.id, format, scenarios)
+        // 后端出错时也会返回 blob (内容是 JSON 错误体), 这里识别一下
+        if (blob && blob.type && blob.type.indexOf('application/json') >= 0) {
+          const txt = await blob.text()
+          let msg = txt
+          try { msg = (JSON.parse(txt).msg || JSON.parse(txt).error || txt) } catch (e) { /* 原样 */ }
+          throw new Error(msg)
+        }
+        const filename = (row.packageCode || 'scenario') + '.' + format
+        const url = window.URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = filename
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+        window.URL.revokeObjectURL(url)
+        const size = blob && blob.size ? (blob.size / 1024 / 1024).toFixed(2) + ' MB' : '-'
+        this.$message.success('已导出 ' + filename + ' (' + size + ')')
+      } catch (e) {
+        this.$message.error('导出失败: ' + (e.message || ''))
+      } finally {
+        loading.close()
       }
     },
 
