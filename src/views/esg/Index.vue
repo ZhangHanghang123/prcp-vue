@@ -23,14 +23,55 @@
           </el-row>
 
           <el-table :data="schemes" stripe size="small" border>
-            <el-table-column prop="id" label="ID" width="60" />
-            <el-table-column prop="schemeCode" label="方案代码" width="180" />
-            <el-table-column prop="schemeName" label="方案名称" width="200" />
-            <el-table-column prop="startDate" label="开始" width="100" />
-            <el-table-column prop="endDate" label="结束" width="100" />
-            <el-table-column prop="nFactors" label="因子数" width="70" />
-            <el-table-column prop="nScenarios" label="情景数" width="80" />
-            <el-table-column prop="nSteps" label="月步数" width="80" />
+            <el-table-column prop="id" label="ID" width="60">
+              <template slot="header">
+                <el-tooltip :content="COL_HELP.id" placement="top" effect="dark">
+                  <span class="col-help">ID<i class="el-icon-question col-help-icon"></i></span>
+                </el-tooltip>
+              </template>
+            </el-table-column>
+            <el-table-column prop="schemeCode" label="方案代码" width="180">
+              <template slot="header">
+                <el-tooltip :content="COL_HELP.schemeCode" placement="top" effect="dark">
+                  <span class="col-help">方案代码<i class="el-icon-question col-help-icon"></i></span>
+                </el-tooltip>
+              </template>
+            </el-table-column>
+            <el-table-column prop="schemeName" label="方案名称" width="200">
+              <template slot="header">
+                <el-tooltip :content="COL_HELP.schemeName" placement="top" effect="dark">
+                  <span class="col-help">方案名称<i class="el-icon-question col-help-icon"></i></span>
+                </el-tooltip>
+              </template>
+            </el-table-column>
+            <el-table-column prop="startDate" label="开始" width="100">
+              <template slot="header">
+                <el-tooltip :content="COL_HELP.startDate" placement="top" effect="dark">
+                  <span class="col-help">开始<i class="el-icon-question col-help-icon"></i></span>
+                </el-tooltip>
+              </template>
+            </el-table-column>
+            <el-table-column prop="endDate" label="结束" width="100">
+              <template slot="header">
+                <el-tooltip :content="COL_HELP.endDate" placement="top" effect="dark">
+                  <span class="col-help">结束<i class="el-icon-question col-help-icon"></i></span>
+                </el-tooltip>
+              </template>
+            </el-table-column>
+            <el-table-column prop="nScenarios" label="情景数" width="80">
+              <template slot="header">
+                <el-tooltip :content="COL_HELP.nScenarios" placement="top" effect="dark">
+                  <span class="col-help">情景数<i class="el-icon-question col-help-icon"></i></span>
+                </el-tooltip>
+              </template>
+            </el-table-column>
+            <el-table-column prop="nSteps" label="月步数" width="80">
+              <template slot="header">
+                <el-tooltip :content="COL_HELP.nSteps" placement="top" effect="dark">
+                  <span class="col-help">月步数<i class="el-icon-question col-help-icon"></i></span>
+                </el-tooltip>
+              </template>
+            </el-table-column>
             <el-table-column label="操作" width="320" fixed="right">
               <template slot-scope="s">
                 <el-button size="mini" type="text" icon="el-icon-view" @click="openSchemeDialog(s.row)">查看</el-button>
@@ -142,17 +183,31 @@
               <span class="gen-note">桥接 citideepalm HJM 引擎 · 研究用途, 非生产口径</span>
             </div>
             <el-form :model="genForm" label-width="110px" size="small" inline>
+              <el-form-item label="套用方案">
+                <el-select v-model="genForm.apply_scheme_id" placeholder="选择方案带出参数" clearable
+                           filterable style="width:220px" @change="onApplyScheme">
+                  <el-option v-for="s in schemes" :key="s.id"
+                             :label="`${s.schemeCode} · ${s.startDate}~${s.endDate}`" :value="s.id" />
+                </el-select>
+                <span class="gen-hint" v-if="genForm.apply_scheme_id">已带出方案参数, 可手工微调</span>
+              </el-form-item>
               <el-form-item label="数据源">
                 <el-tag size="medium" type="info">CNYBOND · 中债国债即期曲线</el-tag>
               </el-form-item>
-              <el-form-item label="起始日期">
+              <el-form-item label="标定起始">
                 <el-date-picker v-model="genForm.start_date" type="date" value-format="yyyy-MM-dd" style="width:150px" />
               </el-form-item>
-              <el-form-item label="结束日期">
+              <el-form-item label="标定结束">
                 <el-date-picker v-model="genForm.end_date" type="date" value-format="yyyy-MM-dd" style="width:150px" />
               </el-form-item>
               <el-form-item label="情景数">
                 <el-input-number v-model="genForm.n_scenarios" :min="10" :max="2000" :step="10" style="width:120px" />
+              </el-form-item>
+              <el-form-item label="月步数">
+                <el-input-number v-model="genForm.horizon_months" :min="12" :max="360" :step="12" style="width:120px" />
+                <el-tooltip content="每个情景向前推演的月数。引擎默认 36 个月 (3 年); 改动会重写引擎 config, 生成耗时随之变化。" placement="top" effect="dark">
+                  <i class="el-icon-question gen-help-icon"></i>
+                </el-tooltip>
               </el-form-item>
               <el-form-item label="随机种子">
                 <el-input-number v-model="genForm.seed" :min="1" :max="999999" style="width:130px" />
@@ -496,44 +551,15 @@ export default {
       restoreLoading: false,
       restoreStat: { short: '-', long: '-', longLabel: '30Y', slope: '-', pointCount: 0, curveType: 'SPOT' },
       restorePointRows: [],
-      // ===== 结果分析 · 业务说明 =====
-      helpOpen: { pca: false, curve: false, band: false, term: false, factor: false },
-      helpText: {
-        pca: {
-          summary: '把历史收益率曲线拆成 3 个可解释的形状因子 —— 情景模拟本质上就是在这 3 个维度上做随机游走',
-          what: '对标定区间内中债收益率曲线的历史波动做主成分分解, 得到 3 个互相正交的形状因子: 利率水平 (整条曲线上下平移)、期限斜率 (短端与长端的相对倾斜)、曲度 (曲线中段的弯曲)。图中每条实线是某个因子在 180 个期限上的载荷 —— 载荷绝对值越大的期限, 该因子变化时该期限的利率变动越多; 紫色虚线是平均收益率曲线 (中心路径), 即各期限的历史中枢。',
-          how: '① 看某条载荷曲线在哪段期限上隆起 —— 隆起的期限段就是该因子最敏感的地方; ② 看载荷符号 —— 正值表示该因子上升时该期限利率同向上行, 负值则相反; ③ 载荷绝对值最大的期限 = 该因子冲击的主要传导渠道; ④ 右侧表格的「解释方差」说明该因子能解释多少历史波动 —— 利率水平通常在 90% 以上, 意味着利率风险主要是水平风险, 期限结构风险占比较小。',
-          use: '① 风险归因 —— 判断利率风险主要来自水平移动还是期限结构扭曲, 决定对冲工具选择 (利率期货 vs 久期/曲线工具); ② 情景解读 —— 解释某条情景曲线为什么长成那个形状; ③ 传导分析 —— 评估冲击对不同期限资产负债定价的影响差异。',
-          warn: '因子基于历史标定区间拟合, 样本外极端市场 (如流动性危机) 下可能失真; 且因子间正交仅限样本内, 不代表结构性独立。'
-        },
-        curve: {
-          summary: '同一月份下所有情景各自的完整收益率曲线 —— 直观对比曲线形态的分散程度',
-          what: '固定在时间轴上的某一个月份 (顶部滑块可调), 把该月所有情景的整条曲线画在一起。每条线是一个独立情景, 横轴是期限 (1M~360M), 纵轴是该期限的收益率。',
-          how: '① 看分散度 —— 曲线之间纵向拉得越开, 说明该月份的不确定性越高; ② 看形态 —— 若所有曲线同向上方倾斜, 属「平行上移」(整体重定价); 若有的陡有的平, 属「扭曲」(期限结构变化); ③ 看倒挂 —— 出现短端高于长端的曲线代表衰退或紧缩预期情景; ④ 哪段期限的曲线最分散, 风险就集中在那段。',
-          use: '① 估值对冲 —— 按情景族为不同期限的资产负债做配比; ② 压力测试 —— 取最极端的曲线作为压力情景输入; ③ 融资成本区间 —— 估算未来各期限资金成本的分布区间, 供预算参考。',
-          warn: '曲线条数可调 (5/10/20/50), 数量越多曲线越密; 各情景同概率, 不代表发生概率, 不能直接当作概率加权结果使用。'
-        },
-        band: {
-          summary: '每个期限在 37 个月里的 P10–P90 区间 —— 衡量利率不确定性随时间的演化',
-          what: '换一个视角: 不看「某个月有哪些情景」, 而看「每个期限的利率在时间上如何分布」。每个关注期限 (1/3/6/12/24/60/120/240/360 月) 一条带子, 横轴是 37 个月, 纵轴是收益率; 阴影带为 P10–P90 区间, 中间深色线是 P50 中位数。',
-          how: '① 看带宽 —— 带子越宽说明该时点该期限的利率越不确定, 是风险的量化表达; ② 看中心线走势 —— 中位数持续向上或向下走, 是该期限的系统性方向 (不是噪声); ③ 看带宽随时间的变化 —— 先扩后收说明冲击后逐步回归历史中枢, 持续扩张说明不确定性在累积。',
-          use: '① 流动性与融资规划 —— 找出融资成本最不确定的时点, 提前锁价或预留额度; ② 压力边界 —— P10 下沿可作为压力测试的利率输入 (比单取均值更保守); ③ 风险预算 —— 按带宽大小分配限额, 宽的期限给更多额度。',
-          warn: '分位数来自有限的情景样本 (常见 50 条), P10/P90 属经验分位, 样本量小时分位估计本身有误差; 远期月份的不确定性必然大于近期, 属正常现象而非模型缺陷。'
-        },
-        term: {
-          summary: '单个情景在 5 个代表月份的曲线演化 —— 判断是「整体重定价」还是「期限结构扭曲」',
-          what: '固定某一个情景 (顶部「情景」输入框可切换), 把它在第 0 / 6 / 12 / 24 / 36 月的整条曲线叠在一起, 看这条路径上曲线形态如何演变。',
-          how: '① 平行移动 —— 曲线整体上下平移而形状不变, 属纯水平冲击 (利率整体重定价), 久期缺口的影响最直接; ② 枢轴点移动 —— 短端与长端反向变动、曲线绕某点旋转, 属期限结构扭曲; ③ 陡峭化 / 平坦化 —— 曲线变陡或变平, 反映期限溢价的变化 (长端相对短端更贵或更便宜)。',
-          use: '① 资产负债管理 —— 判断重定价型情景对净久期缺口的冲击幅度, 据此调整久期敞口; ② 情景分类 —— 把全部情景归类为「平移型 / 扭曲型」, 便于分组合并与压力测试排序; ③ 汇报沟通 —— 用一个情景的曲线演化向管理层讲清楚利率情景的具体故事。',
-          warn: '仅展示指定的那一个情景; 换情景编号即可对比不同情景的演化路径, 建议结合图②看全族分布。'
-        },
-        factor: {
-          summary: '情景生成过程中 3 个因子的时间路径 —— 揭示这个情景由哪个因子主导',
-          what: '情景包不是直接「随机抽一条曲线」, 而是让 3 个因子 (利率水平 / 期限斜率 / 曲度) 各自做随机游走, 再合成为完整曲线。这张图画的就是这 3 条随机游走轨迹, 横轴是 37 个月, 纵轴是因子值 (0 = 历史中枢)。',
-          how: '① 看主导因子 —— 哪条线振幅最大, 哪个因子主导这个情景; ② 看偏离幅度 —— 因子值离 0 越远说明越极端, 越接近 0 越接近历史常态; ③ 看时序 —— 是全程单向偏离 (持续性冲击) 还是中途拐头 (冲击后回落), 前者对资产负债久期的持续影响更久。',
-          use: '① 情景解读 —— 一句话说清「这个情景是利率上行的 / 陡峭化的 / 衰退倒挂的」, 便于汇报与决策讨论; ② 合理性校验 —— 因子轨迹若超出历史经验范围, 需警惕该情景的极端程度; ③ 风险贡献分解 —— 把一个形态复杂的完整情景拆成 3 个可解释维度。',
-          warn: '因子值是标准化后的偏离量, 无量纲, 只反映方向与相对幅度, 不能直接换算成基点; 路径由随机种子决定, 同一 seed 可复现。'
-        }
+      // ===== 方案管理 · 列说明 (表头问号 tooltip) =====
+      COL_HELP: {
+        id: '系统主键, 情景包表的 scheme_id 外键指向它。生成情景包时选了这个方案, 包记录里会留痕, 便于回溯「这个包是按哪个方案生成的」。',
+        schemeCode: '方案的业务唯一标识 (库里有唯一约束), 用于对外沟通与在生成表单里引用。命名建议体现「用途 + 区间」, 如 PRCP_CNYBOND_2023_2025。',
+        schemeName: '方案的中文名, 给人看的。下方灰色副标题是该方案的描述 (数据源 / 备注), 鼠标悬停可看全文。',
+        startDate: '标定区间起点 (含)。引擎用这段历史中债即期曲线做 PCA 拟合与 HJM 校准 —— 不是预测起点, 是「拿哪段历史来学」。选「套用方案」时自动带入生成表单, 生效。',
+        endDate: '标定区间终点 (含)。与「开始」一起决定引擎拿多长的历史窗口做校准。区间越长样本越足、对参数估计越稳; 选「套用方案」时自动带入, 生效。',
+        nScenarios: '生成的利率情景条数 (库里约束 10~10000, 引擎侧建议 50 以内)。条数越多越能覆盖尾部情形, 但生成耗时随之增长 —— 引擎默认 50。选「套用方案」时自动带入, 生效。',
+        nSteps: '预测路径的月步数 (库里约束 12~360), 即每个情景向前推演多少个月。引擎默认 36 个月 (3 年)。它只影响路径长度; 引擎的 HJM 因子数固定为 5, 不可配置 —— 所以「因子数」列已从列表隐藏。选「套用方案」时自动带入, 生效。'
       },
       // ===== 结果分析 · 业务说明 =====
       helpOpen: { pca: false, curve: false, band: false, term: false, factor: false },
@@ -583,8 +609,10 @@ export default {
         start_date: '2023-01-01',
         end_date: '2025-12-31',
         n_scenarios: 50,
+        horizon_months: 36,
         seed: 42,
-        scheme_id: null
+        scheme_id: null,
+        apply_scheme_id: null
       },
       // 结果分析
       analysisPkgId: null,
@@ -925,6 +953,32 @@ export default {
     },
 
     /**
+     * <p>套用方案 → 带出生成参数</p>
+     *
+     * <p>让方案里的标定区间 / 情景数 / 月步数 / 随机种子真正参与生成,
+     * 而不只是「关联留痕」。带出后仍可手工微调。</p>
+     *
+     * @param {number} schemeId 方案 ID
+     * @returns {void}
+     */
+    onApplyScheme(schemeId) {
+      if (!schemeId) return
+      const s = this.schemes.find(x => x.id === schemeId)
+      if (!s) return
+      this.genForm.apply_scheme_id = schemeId
+      if (s.startDate) this.genForm.start_date = s.startDate
+      if (s.endDate) this.genForm.end_date = s.endDate
+      if (s.nScenarios) this.genForm.n_scenarios = s.nScenarios
+      if (s.nSteps) this.genForm.horizon_months = s.nSteps
+      if (s.seed) this.genForm.seed = s.seed
+      // 同时关联该方案, 使生成记录里留下 scheme_id
+      this.genForm.scheme_id = schemeId
+      this.$message.success(
+        `已套用方案 ${s.schemeCode}: ${s.startDate}~${s.endDate} · ${s.nScenarios} 情景 · ${s.nSteps} 月`
+      )
+    },
+
+    /**
      * <p>生成情景包 (桥接 citideepalm HJM 引擎)</p>
      *
      * @returns {Promise<void>}
@@ -941,12 +995,15 @@ export default {
           start_date: this.genForm.start_date,
           end_date: this.genForm.end_date,
           n_scenarios: this.genForm.n_scenarios,
+          horizon_months: this.genForm.horizon_months,
           seed: this.genForm.seed
         }
         const r = await api.generatePackage(payload, this.genForm.scheme_id)
         const shape = (r && r.shape) || []
+        const months = r && r.horizon_months ? r.horizon_months : this.genForm.horizon_months
         this.$message.success(
-          `生成成功: ${r.package_code} · ${shape.join('×')} · 耗时 ${((r.duration_ms || 0) / 1000).toFixed(1)}s · PCA ${r.pca_rows} 行`
+          `生成成功: ${r.package_code} · ${shape.join('×')} · ${months} 月 · `
+          + `耗时 ${((r.duration_ms || 0) / 1000).toFixed(1)}s · PCA ${r.pca_rows} 行`
         )
         await this.loadPackages()
         this.analysisPkgId = r.package_id
@@ -1500,12 +1557,20 @@ export default {
 .gen-card { margin-bottom: 12px; }
 .gen-title { font-weight: 600; font-size: 13px; color: var(--text-primary, #1f2329); }
 .gen-note { margin-left: 10px; font-size: 11px; color: #8f959e; }
+.gen-hint { margin-left: 8px; font-size: 11px; color: #0B6FF2; }
+.gen-help-icon { color: #8f959e; font-size: 13px; margin-left: 4px; cursor: help; vertical-align: middle; }
+.gen-help-icon:hover { color: #0B6FF2; }
 .pkg-table { margin-top: 2px; }
 .ana-toolbar { margin: 12px 0; align-items: center; }
 .ana-card { margin-bottom: 12px; }
 .ana-title { font-weight: 600; font-size: 13px; color: var(--text-primary, #1f2329); }
 .ana-note { margin-left: 10px; font-size: 11px; color: #8f959e; }
 .ana-chart { width: 100%; }
+
+/* ===== 方案管理 · 表头列说明 ===== */
+.col-help { display: inline-flex; align-items: center; cursor: help; }
+.col-help-icon { color: #8f959e; font-size: 13px; margin-left: 3px; }
+.col-help:hover .col-help-icon { color: #0B6FF2; }
 
 /* ===== 结果分析 · 业务说明 ===== */
 .ana-help { margin: 0 0 10px; border: 1px solid #e5e6eb; border-radius: 4px; background: #f7f8fa; }
