@@ -35,20 +35,6 @@
               <template slot-scope="s">
                 <el-button size="mini" type="text" icon="el-icon-view" @click="openSchemeDialog(s.row)">查看</el-button>
                 <el-button size="mini" type="text" icon="el-icon-copy" @click="openCloneDialog(s.row)">克隆</el-button>
-                <el-dropdown size="medium" trigger="click" style="margin-left:6px" @command="c => onSchemeCmd(c, s.row)">
-                  <span class="el-dropdown-link link-primary">
-                    <i class="el-icon-video-play"></i> 执行<i class="el-icon-arrow-down el-icon--right"></i>
-                  </span>
-                  <el-dropdown-menu slot="dropdown">
-                    <el-dropdown-item disabled>
-                      <span class="legacy-hint">旧版自研 HJM 链路（已弃用，请用「🎬 情景生成」）</span>
-                    </el-dropdown-item>
-                    <el-dropdown-item command="fit-pca" icon="el-icon-data-line">1️⃣ PCA 拟合</el-dropdown-item>
-                    <el-dropdown-item command="generate-hjm" icon="el-icon-magic-stick">2️⃣ HJM 生成</el-dropdown-item>
-                    <el-dropdown-item command="generate" icon="el-icon-folder">3️⃣ 情景集</el-dropdown-item>
-                    <el-dropdown-item command="run-all" divided icon="el-icon-finished">⚡ 一键三步</el-dropdown-item>
-                  </el-dropdown-menu>
-                </el-dropdown>
                 <el-button size="mini" type="text" icon="el-icon-delete" style="color:#C9332B" @click="onDeleteScheme(s.row)">删除</el-button>
               </template>
             </el-table-column>
@@ -59,37 +45,26 @@
       </el-tab-pane>
 
       <!-- Tab 2: Svensson 曲线 -->
-      <el-tab-pane label="📈 Svensson 曲线" name="curves">
+      <el-tab-pane label="📈 曲线维护" name="curves">
         <div v-loading="loading.curves">
           <el-row :gutter="12" style="margin-bottom:12px">
-            <el-col :span="16">
-              <el-select v-model="curveFilter.source" placeholder="数据源" clearable style="width:160px;margin-right:8px">
-                <el-option v-for="s in curveSourcesItems" :key="s.source" :label="`${s.source} (${s.cnt})`" :value="s.source" />
-              </el-select>
+            <el-col :span="18">
+              <el-tag size="medium" type="info" style="margin-right:8px">CNYBOND · 中债国债即期曲线</el-tag>
               <el-date-picker v-model="curveFilter.startDate" type="date" value-format="yyyy-MM-dd" placeholder="开始" style="width:140px;margin-right:6px" />
               <el-date-picker v-model="curveFilter.endDate" type="date" value-format="yyyy-MM-dd" placeholder="结束" style="width:140px;margin-right:8px" />
               <el-button icon="el-icon-search" @click="loadCurves">查询</el-button>
-            </el-col>
-            <el-col :span="8" style="text-align:right">
-              <el-button type="primary" icon="el-icon-plus" @click="openCurveDialog()">新增/更新曲线</el-button>
-              <el-button icon="el-icon-upload" @click="openBulkDialog">批量导入</el-button>
-              <el-button icon="el-icon-data-line" @click="openRatesDialog">利率还原</el-button>
             </el-col>
           </el-row>
 
           <!-- 单日曲线还原 -->
           <el-card shadow="never" class="restore-card">
             <div slot="header">
-              <span class="ana-title">单日曲线还原</span>
-              <span class="ana-note">SVENSSON 参数源按 6 参数还原; 中债 CNYBOND 为真实即期点值, 直接取数不做还原</span>
+              <span class="ana-title">原始曲线值</span>
+              <span class="ana-note">中债国债即期曲线真实点值口径, 直接取数不做参数还原</span>
             </div>
             <el-form :model="restoreForm" label-width="80px" size="small" inline>
               <el-form-item label="数据源">
-                <el-select v-model="restoreForm.source" style="width:170px" @change="onRestoreSourceChange">
-                  <el-option v-for="s in curveSourcesItems" :key="s.source + (s.curveType||'')"
-                             :label="`${s.source}${s.curveType === 'SPOT' ? ' (点值)' : ' (参数)'} (${s.cnt})`"
-                             :value="s.source" />
-                </el-select>
+                <el-tag size="medium" type="info">CNYBOND · 中债国债即期曲线</el-tag>
               </el-form-item>
               <el-form-item label="曲线日">
                 <el-date-picker v-model="restoreForm.curveDate" type="date" value-format="yyyy-MM-dd"
@@ -99,7 +74,7 @@
                 <el-input v-model="restoreForm.tenorsStr" placeholder="1,3,6,12,24,60,120,360" style="width:230px" />
               </el-form-item>
               <el-form-item>
-                <el-button type="primary" icon="el-icon-data-line" :loading="restoreLoading" @click="loadRestore">还原</el-button>
+                <el-button type="primary" icon="el-icon-search" :loading="restoreLoading" @click="loadRestore">查询</el-button>
               </el-form-item>
             </el-form>
 
@@ -115,17 +90,11 @@
                 <div ref="curveChart" class="curve-chart"></div>
               </el-col>
               <el-col :span="10">
-                <div class="param-title">{{ restoreStat.curveType === 'SPOT' ? '点值口径 · 无 Svensson 参数' : 'Svensson 6 参数' }}</div>
-                <el-table v-if="restoreStat.curveType !== 'SPOT'" :data="restoreParams" size="mini" border>
-                  <el-table-column label="参数" width="110" prop="label" />
-                  <el-table-column label="值" width="100">
-                    <template slot-scope="s">{{ Number(s.row.value).toFixed(4) }}</template>
-                  </el-table-column>
-                  <el-table-column label="含义" prop="desc" />
-                </el-table>
-                <div v-else class="param-desc">
-                  该源为即期点值口径 (真实中债国债收益率曲线), 不含 Svensson 参数;
-                  下方「各期限即期利率」即为其真实收益率。
+                <div class="param-title">口径说明</div>
+                <div class="param-desc">
+                  中债国债即期收益率曲线为<b>真实点值口径</b> (每个期限一个实测即期收益率),
+                  不做模型参数还原、不外推 —— 下方「各期限即期利率」即为其真实收益率。<br><br>
+                  本页只维护原始曲线值: 数据由中债导入, 不提供参数录入与批量导入。
                 </div>
               </el-col>
             </el-row>
@@ -144,31 +113,21 @@
             </el-table>
           </el-card>
 
+          <div class="ana-note" style="margin: 2px 0 6px">原始曲线值清单 (曲线日 × 期限 × 即期收益率)</div>
+          <div class="ana-note" style="margin: 2px 0 6px">原始曲线值清单 (曲线日 × 期限 × 即期收益率)</div>
           <el-table :data="curves" stripe size="small" border>
             <el-table-column prop="id" label="ID" width="60" />
             <el-table-column prop="curveDate" label="曲线日" width="120" />
-            <el-table-column prop="source" label="数据源" width="130">
-              <template slot-scope="s">
-                {{ s.row.source }}
-                <el-tag v-if="s.row.curveType === 'SPOT'" size="mini" type="info" effect="plain">点值</el-tag>
-                <el-tag v-else size="mini" type="warning" effect="plain">参数</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column label="期限(月)" width="90">
+            <el-table-column prop="source" label="数据源" width="110" />
+            <el-table-column label="期限(月)" width="100">
               <template slot-scope="s">{{ s.row.tenorMonths != null ? s.row.tenorMonths : '-' }}</template>
             </el-table-column>
-            <el-table-column label="即期利率" width="100">
+            <el-table-column label="即期利率" width="110">
               <template slot-scope="s">
                 <span v-if="s.row.spotPercent != null">{{ Number(s.row.spotPercent).toFixed(4) }}%</span>
                 <span v-else>-</span>
               </template>
             </el-table-column>
-            <el-table-column prop="theta0" label="θ₀" width="80" />
-            <el-table-column prop="theta1" label="θ₁" width="80" />
-            <el-table-column prop="theta2" label="θ₂" width="80" />
-            <el-table-column prop="theta3" label="θ₃" width="80" />
-            <el-table-column prop="lambda1" label="λ₁" width="80" />
-            <el-table-column prop="lambda2" label="λ₂" width="80" />
             <el-table-column prop="description" label="描述" />
           </el-table>
         </div>
@@ -226,13 +185,7 @@
             </div>
             <el-form :model="genForm" label-width="110px" size="small" inline>
               <el-form-item label="数据源">
-                <el-select v-model="genForm.source" style="width:170px">
-                  <el-option label="CNYBOND 真实中债" value="CNYBOND" />
-                  <el-option label="ECB" value="ECB" />
-                  <el-option label="FRB" value="FRB" />
-                  <el-option label="CUSTOM" value="CUSTOM" />
-                  <el-option label="BANK" value="BANK" />
-                </el-select>
+                <el-tag size="medium" type="info">CNYBOND · 中债国债即期曲线</el-tag>
               </el-form-item>
               <el-form-item label="起始日期">
                 <el-date-picker v-model="genForm.start_date" type="date" value-format="yyyy-MM-dd" style="width:150px" />
@@ -438,71 +391,11 @@
       </span>
     </el-dialog>
 
-    <!-- 曲线 新增/更新 弹窗 -->
-    <el-dialog title="新增/更新 Svensson 曲线" :visible.sync="curveDialog.visible" width="640px">
-      <el-form :model="curveDialog.form" label-width="100px" size="small">
-        <el-row :gutter="12">
-          <el-col :span="12"><el-form-item label="曲线日"><el-date-picker v-model="curveDialog.form.curveDate" type="date" value-format="yyyy-MM-dd" style="width:100%" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="数据源">
-            <el-select v-model="curveDialog.form.source">
-              <el-option label="ECB" value="ECB" /><el-option label="FRB" value="FRB" />
-              <el-option label="CUSTOM" value="CUSTOM" /><el-option label="BANK" value="BANK" />
-            </el-select>
-          </el-form-item></el-col>
-        </el-row>
-        <el-row :gutter="12">
-          <el-col :span="6"><el-form-item label="θ₀"><el-input-number v-model="curveDialog.form.theta0" :precision="6" :step="0.1" /></el-form-item></el-col>
-          <el-col :span="6"><el-form-item label="θ₁"><el-input-number v-model="curveDialog.form.theta1" :precision="6" :step="0.1" /></el-form-item></el-col>
-          <el-col :span="6"><el-form-item label="θ₂"><el-input-number v-model="curveDialog.form.theta2" :precision="6" :step="0.1" /></el-form-item></el-col>
-          <el-col :span="6"><el-form-item label="θ₃"><el-input-number v-model="curveDialog.form.theta3" :precision="6" :step="0.1" /></el-form-item></el-col>
-        </el-row>
-        <el-row :gutter="12">
-          <el-col :span="12"><el-form-item label="λ₁"><el-input-number v-model="curveDialog.form.lambda1" :precision="6" :step="0.1" :min="0.01" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="λ₂"><el-input-number v-model="curveDialog.form.lambda2" :precision="6" :step="0.1" :min="0.01" /></el-form-item></el-col>
-        </el-row>
-        <el-form-item label="描述"><el-input v-model="curveDialog.form.description" type="textarea" :rows="2" /></el-form-item>
-      </el-form>
-      <span slot="footer">
-        <el-button @click="curveDialog.visible=false">取消</el-button>
-        <el-button type="primary" @click="submitCurve">保存</el-button>
-      </span>
-    </el-dialog>
+    
 
     <!-- 批量导入弹窗 -->
-    <el-dialog title="批量导入曲线 (JSON)" :visible.sync="bulkDialog.visible" width="640px">
-      <el-input v-model="bulkDialog.json" type="textarea" :rows="10" placeholder='[{"curveDate":"2024-01-15","source":"ECB","theta0":1.0,...}]' />
-      <span slot="footer">
-        <el-button @click="bulkDialog.visible=false">取消</el-button>
-        <el-button type="primary" @click="submitBulk">导入</el-button>
-      </span>
-    </el-dialog>
-
-    <!-- 利率还原弹窗 -->
-    <el-dialog title="单日利率还原" :visible.sync="ratesDialog.visible" width="540px">
-      <el-form label-width="100px" size="small">
-        <el-form-item label="曲线日"><el-date-picker v-model="ratesDialog.curveDate" type="date" value-format="yyyy-MM-dd" style="width:200px" /></el-form-item>
-        <el-form-item label="数据源"><el-select v-model="ratesDialog.source" style="width:200px">
-          <el-option label="ECB" value="ECB" /><el-option label="FRB" value="FRB" />
-          <el-option label="CUSTOM" value="CUSTOM" /><el-option label="BANK" value="BANK" />
-        </el-select></el-form-item>
-        <el-form-item label="期限(月)"><el-input v-model="ratesDialog.tenors" placeholder="逗号分隔，如 1,3,6,12,24,60,120" /></el-form-item>
-      </el-form>
-      <el-table v-if="ratesDialog.result.length" :data="ratesDialog.result" size="mini">
-        <el-table-column prop="tenor" label="期限(月)" />
-        <el-table-column label="利率(%)">
-          <template slot-scope="s">{{ Number(s.row.ratePct).toFixed(4) }}</template>
-        </el-table-column>
-        <el-table-column label="利率(小数)">
-          <template slot-scope="s">{{ Number(s.row.rateDec).toFixed(6) }}</template>
-        </el-table-column>
-      </el-table>
-      <span slot="footer">
-        <el-button @click="ratesDialog.visible=false">关闭</el-button>
-        <el-button type="primary" @click="computeRates">还原</el-button>
-      </span>
-    </el-dialog>
-
-    <!-- Run 详情弹窗 -->
+        <!-- 利率还原弹窗 -->
+        <!-- Run 详情弹窗 -->
     <el-dialog title="Run 详情" :visible.sync="runDialog.visible" width="640px">
       <el-descriptions :column="2" border size="small" v-if="runDialog.data.id">
         <el-descriptions-item label="ID">{{ runDialog.data.id }}</el-descriptions-item>
@@ -522,52 +415,7 @@
     </el-dialog>
 
     <!-- Scenario Stats 弹窗 -->
-    <el-dialog :title="`情景集 ${statsDialog.code} 统计`" :visible.sync="statsDialog.visible" width="800px">
-      <div v-loading="loading.stats">
-        <el-row :gutter="12" v-if="statsDialog.data.scenarioCode">
-          <el-col :span="6"><el-statistic title="情景数" :value="statsDialog.data.nScenarios" /></el-col>
-          <el-col :span="6"><el-statistic title="月步数" :value="statsDialog.data.nSteps" /></el-col>
-          <el-col :span="6"><el-statistic title="期限数" :value="statsDialog.data.nMaturities" /></el-col>
-          <el-col :span="6"><el-statistic title="零利率样本" :value="statsDialog.data.nZeros" /></el-col>
-        </el-row>
-        <div ref="statsChart" class="stats-chart"></div>
-        <el-table :data="finalDistTable" size="mini" border>
-          <el-table-column type="index" label="#" width="50" />
-          <el-table-column prop="maturity" label="期限(月)" width="100" />
-          <el-table-column prop="mean" label="均值(%)" width="100" />
-          <el-table-column prop="std" label="标准差(%)" width="100" />
-          <el-table-column prop="min" label="最小(%)" width="100" />
-          <el-table-column prop="max" label="最大(%)" width="100" />
-        </el-table>
-      </div>
-    
-    <!-- 情景包详情 (含 metadata 口径声明) -->
-    <el-dialog :title="`情景包详情 - ${pkgDetailDialog.data ? pkgDetailDialog.data.packageCode : ''}`"
-               :visible.sync="pkgDetailDialog.visible" width="820px">
-      <template v-if="pkgDetailDialog.data">
-        <el-descriptions :column="3" size="small" border>
-          <el-descriptions-item label="包编码">{{ pkgDetailDialog.data.packageCode }}</el-descriptions-item>
-          <el-descriptions-item label="状态">
-            <el-tag size="mini" :type="pkgDetailDialog.data.status === 'SUCCESS' ? 'success' : 'info'">{{ pkgDetailDialog.data.status }}</el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="情景数">{{ pkgDetailDialog.data.nScenarios }}</el-descriptions-item>
-          <el-descriptions-item label="因子数">{{ pkgDetailDialog.data.nFactors }}</el-descriptions-item>
-          <el-descriptions-item label="随机种子">{{ pkgDetailDialog.data.seed }}</el-descriptions-item>
-          <el-descriptions-item label="期限数">{{ pkgDetailDialog.data.tenorCount }}</el-descriptions-item>
-          <el-descriptions-item label="1M 均值">{{ fmtPct(pkgDetailDialog.data.y1mMean) }}</el-descriptions-item>
-          <el-descriptions-item label="30Y 均值">{{ fmtPct(pkgDetailDialog.data.y30yMean) }}</el-descriptions-item>
-          <el-descriptions-item label="文件大小">{{ fmtBytes(pkgDetailDialog.data.fileBytes) }}</el-descriptions-item>
-          <el-descriptions-item label="生成耗时">{{ pkgDetailDialog.data.durationMs != null ? (pkgDetailDialog.data.durationMs / 1000).toFixed(1) + 's' : '-' }}</el-descriptions-item>
-          <el-descriptions-item label="生成器">{{ pkgDetailDialog.data.generator }}</el-descriptions-item>
-          <el-descriptions-item label="货币">{{ pkgDetailDialog.data.currency }}</el-descriptions-item>
-          <el-descriptions-item label="单位">{{ pkgDetailDialog.data.units }}</el-descriptions-item>
-          <el-descriptions-item label="生成时间">{{ pkgDetailDialog.data.createdAt }}</el-descriptions-item>
-        </el-descriptions>
-        <div class="pkg-meta-title">原始 metadata（口径声明与可追溯信息）</div>
-        <pre class="pkg-meta">{{ JSON.stringify(pkgDetailDialog.data.metadata, null, 2) }}</pre>
-      </template>
     </el-dialog>
-</el-dialog>
 
   </div>
 </template>
@@ -576,7 +424,7 @@
 import * as api from '@/api/esg'
 
 /**
- * @file 利率情景生成器 (ESG - Economic Scenario Generator)
+ * @file ESG 场景工厂 (情景生成 + 结果分析)
  * @desc 基于 Svensson 曲线的 HJM 模型 + PCA 拟合, 生成多套利率情景。
  *       包含 5 个 Tab:
  *         1) 方案管理 - Svensson 拟合方案 + PCA 因子数 + 情景数 + 月步数 + 期限数组
@@ -618,7 +466,7 @@ export default {
   data() {
     return {
       activeTab: 'schemes',
-      loading: { schemes: false, curves: false, runs: false, scenarios: false, cache: false, stats: false, packages: false, analysis: false },
+      loading: { schemes: false, curves: false, runs: false, packages: false, analysis: false },
       // ===== 方案 =====
       schemeFilter: { keyword: '', status: '' },
       schemes: [],
@@ -629,30 +477,20 @@ export default {
       },
       cloneDialog: { visible: false, srcId: null, newCode: '', newName: '' },
       // ===== 曲线 =====
-      curveFilter: { source: '', startDate: '', endDate: '' },
+      curveFilter: { source: 'CNYBOND', startDate: '', endDate: '' },
       curves: [],
       curveSourcesItems: [],
-      curveDialog: { visible: false, form: this._emptyCurveForm() },
-      bulkDialog: { visible: false, json: '' },
-      ratesDialog: { visible: false, curveDate: '2024-01-15', source: 'ECB', tenors: '1,3,6,12,24,60,120', result: [] },
       // ===== 单日曲线还原 =====
-      restoreForm: { source: 'ECB', curveDate: '', tenorsStr: '1,3,6,12,24,60,120,360' },
+      restoreForm: { source: 'CNYBOND', curveDate: '', tenorsStr: '1,3,6,12,24,60,120,360' },
       restoreLoading: false,
-      restoreStat: { short: '-', long: '-', longLabel: '30Y', slope: '-', pointCount: 0, curveType: 'SVENSSON' },
-      restoreParams: [],
+      restoreStat: { short: '-', long: '-', longLabel: '30Y', slope: '-', pointCount: 0, curveType: 'SPOT' },
       restorePointRows: [],
       // ===== 运行历史 =====
       runFilter: { schemeId: null, runType: '' },
       allRuns: [],
       runDialog: { visible: false, data: {} },
       // ===== 情景集 =====
-      scenarioFilter: { schemeId: null },
-      scenarios: [],
-      scenariosResp: { page: 1, pageSize: 10, total: 0 },
-      statsDialog: { visible: false, code: '', data: {}, maturities: [] },
-      finalDistTable: [],
       // ===== 缓存 =====
-      cacheData: {},
       // ===== ESG 场景工厂 · 桥接层 =====
       packages: [],
       generating: false,
@@ -861,25 +699,6 @@ export default {
     },
 
     /**
-     * <p>执行命令 (下拉菜单): fit-pca / generate-hjm / generate / run-all</p>
-     *
-     * @param {string} cmd 命令 key
-     * @param {Object} row 方案行
-     * @returns {Promise<void>}
-     */
-    async onSchemeCmd(cmd, row) {
-      try {
-        let resp
-        if (cmd === 'fit-pca') { resp = await api.fitPca(row.id, {}) }
-        else if (cmd === 'generate-hjm') { resp = await api.generateHjm(row.id, {}) }
-        else if (cmd === 'generate') { resp = await api.generateScenarios(row.id, {}) }
-        else if (cmd === 'run-all') { resp = await api.runAll(row.id) }
-        this.$message.success(`执行成功：${JSON.stringify(resp).substring(0, 100)}`)
-        this.loadSchemes()
-      } catch (e) { this.$message.error('执行失败: ' + (e.message || '')) }
-    },
-
-    /**
      * <p>一键演示: 走「🎬 情景生成」桥接引擎生成情景包, 完成后跳到「📊 结果分析」</p>
      *
      * @returns {Promise<void>}
@@ -932,29 +751,18 @@ export default {
       try {
         const r = await api.curveSources()
         this.curveSourcesItems = r.items || []
-        // 默认源: 优先 ECB (参数数据最全), 否则取第一个
-        if (!this.restoreForm.source || !this.curveSourcesItems.length) {
-          const prefer = this.curveSourcesItems.find(x => x.source === 'ECB')
-          this.restoreForm.source = prefer ? prefer.source
-            : (this.curveSourcesItems[0] && this.curveSourcesItems[0].source) || 'ECB'
+        // 曲线库只保留 CNYBOND 中债国债即期曲线
+        const hit = this.curveSourcesItems.find(x => x.source === 'CNYBOND')
+          || this.curveSourcesItems[0]
+        if (hit) {
+          this.restoreForm.source = hit.source
+          // 曲线日自动跳到该源最新可用日, 避免落在无数据的日期上
+          if (hit.maxDate) {
+            this.restoreForm.curveDate = String(hit.maxDate).slice(0, 10)
+            this.loadRestore()
+          }
         }
-        // 切到该源最新可用日, 避免落在无数据的日期上
-        this.onRestoreSourceChange(this.restoreForm.source)
       } catch (e) {}
-    },
-
-    /**
-     * <p>切换还原数据源 → 日期自动跳到该源最新可用日</p>
-     *
-     * @param {string} src 数据源
-     * @returns {void}
-     */
-    onRestoreSourceChange(src) {
-      const hit = this.curveSourcesItems.find(x => x.source === src)
-      if (hit && hit.maxDate) {
-        this.restoreForm.curveDate = String(hit.maxDate).slice(0, 10)
-        this.loadRestore()
-      }
     },
 
     /**
@@ -967,7 +775,7 @@ export default {
     },
 
     /**
-     * <p>单日曲线还原 —— SVENSSON 按参数还原, SPOT 直接取点值</p>
+     * <p>查询原始曲线值 —— 中债即期点值, 不做参数还原</p>
      *
      * @returns {Promise<void>}
      */
@@ -979,7 +787,7 @@ export default {
 
       this.restoreLoading = true
       try {
-        const r = await api.svenssonRates(curveDate, { source, tenors })
+        const r = await api.curveSpotRates(curveDate, { source, tenors })
         const item = (r && r.items && r.items[0]) || null
         if (!item) { this.$message.warning('该日期 / 数据源无曲线数据'); return }
 
@@ -996,21 +804,11 @@ export default {
           longLabel,
           slope: (shortV == null || longV == null) ? '-' : (longV - shortV).toFixed(4) + '%',
           pointCount: (item.pointRows && item.pointRows.length) || pct.filter(v => v != null).length,
-          curveType: item.curveType || 'SVENSSON'
         }
 
-        // 6 参数 (仅 SVENSSON 口径)
-        const P = item.params || null
-        this.restoreParams = P ? [
-          { label: P.theta0Label || 'θ₀ 水平', value: P.theta0, desc: '曲线远端趋于的长期利率水平' },
-          { label: P.theta1Label || 'θ₁ 斜率', value: P.theta1, desc: '短端与长端的倾斜方向' },
-          { label: P.theta2Label || 'θ₂ 第一曲度', value: P.theta2, desc: '曲线中段弯曲程度' },
-          { label: P.theta3Label || 'θ₃ 第二曲度', value: P.theta3, desc: '第二段弯曲 (复杂曲线用)' },
-          { label: P.lambda1Label || 'λ₁ 衰减1', value: P.lambda1, desc: '斜率项衰减速度, 越大衰减越慢' },
-          { label: P.lambda2Label || 'λ₂ 衰减2', value: P.lambda2, desc: '曲度项衰减速度' }
-        ] : []
 
-        // 各期限明细: SPOT 取库里的点值行; SVENSSON 用还原结果
+
+        // 各期限明细: 优先取库里的点值行, 否则用查询结果
         if (item.pointRows && item.pointRows.length) {
           this.restorePointRows = item.pointRows.map(x => ({
             tenorMonths: x.tenorMonths,
@@ -1021,7 +819,7 @@ export default {
           this.restorePointRows = tenorsOut.map((t, i) => ({
             tenorMonths: t,
             spotPercent: pct[i],
-            curveType: 'SVENSSON'
+            curveType: 'SPOT'
           }))
         }
 
@@ -1033,214 +831,8 @@ export default {
       }
     },
 
-    /**
-     * <p>渲染收益率曲线图</p>
-     *
-     * @returns {Promise<void>}
-     */
-    async renderCurve() {
-      const el = this.$refs.curveChart
-      if (!el) return
-      const echarts = await import('echarts')
-      if (this.curveChart) this.curveChart.dispose()
-      const chart = echarts.init(el)
-      this.curveChart = chart
-
-      const rows = this.restorePointRows || []
-      const data = rows.map(r => ({
-        value: [r.tenorMonths, r.spotPercent == null ? null : Number(r.spotPercent)],
-        itemStyle: { color: '#13c2c2' }
-      }))
-
-      chart.setOption({
-        tooltip: {
-          trigger: 'axis',
-          formatter: (params) => {
-            const p = params[0]
-            return `期限 ${p.value[0]} 月<br/><b>${Number(p.value[1]).toFixed(4)}%</b>`
-          }
-        },
-        legend: { bottom: 0, textStyle: { fontSize: 10 } },
-        grid: { left: 62, right: 24, top: 24, bottom: 46 },
-        xAxis: {
-          type: 'category',
-          boundaryGap: false,
-          data: rows.map(r => r.tenorMonths + 'M'),
-          name: '期限(月)',
-          nameLocation: 'middle',
-          nameGap: 26,
-          nameTextStyle: { fontSize: 10 },
-          axisLabel: { fontSize: 10 }
-        },
-        yAxis: {
-          type: 'value',
-          name: '利率 (%)',
-          nameTextStyle: { fontSize: 10 },
-          axisLabel: { fontSize: 10, formatter: v => v.toFixed(2) + '%' }
-        },
-        series: [{
-          type: 'line',
-          data,
-          smooth: true,
-          symbol: 'circle',
-          symbolSize: 6,
-          lineStyle: { width: 2.5, color: '#13c2c2' },
-          itemStyle: { color: '#13c2c2' },
-          areaStyle: { color: 'rgba(19,194,194,0.10)' }
-        }]
-      })
-      this.observeChart(el, chart)
-    },
-    /** 打开新增曲线弹窗 */
-    openCurveDialog() {
-      this.curveDialog.form = this._emptyCurveForm()
-      this.curveDialog.visible = true
-    },
-    /** 提交曲线弹窗 (upsert 单条) */
-    async submitCurve() {
-      const f = this.curveDialog.form
-      if (!f.curveDate) return this.$message.warning('曲线日必填')
-      try {
-        await api.upsertCurve({ ...f })
-        this.$message.success('保存成功')
-        this.curveDialog.visible = false
-        this.loadCurves()
-      } catch (e) { this.$message.error('保存失败: ' + (e.message || '')) }
-    },
-    /** 打开批量导入曲线弹窗 */
-    openBulkDialog() { this.bulkDialog = { visible: true, json: '[]' } },
-    /** 提交批量导入 (JSON 数组) */
-    async submitBulk() {
-      try {
-        const points = JSON.parse(this.bulkDialog.json)
-        if (!Array.isArray(points) || !points.length) throw new Error('必须为非空数组')
-        const r = await api.bulkUpsertCurves({ points })
-        this.$message.success(`批量导入：成功 ${r.success}，失败 ${r.failed}`)
-        this.bulkDialog.visible = false
-        this.loadCurves()
-      } catch (e) { this.$message.error('批量导入失败: ' + (e.message || '')) }
-    },
-    /** 打开单日利率还原弹窗 */
-    openRatesDialog() { this.ratesDialog.result = []; this.ratesDialog.visible = true },
-    /** 按期限列表还原单日利率 (从 Svensson 参数推算) */
-    async computeRates() {
-      try {
-        const tenors = this.ratesDialog.tenors.split(',').map(x => parseInt(x.trim())).filter(x => !isNaN(x))
-        const r = await api.svenssonRates(this.ratesDialog.curveDate, {
-          tenors, source: this.ratesDialog.source
-        })
-        // 展平为利率行
-        const rows = []
-        for (const it of (r.items || [])) {
-          for (let i = 0; i < it.tenorsMonths.length; i++) {
-            rows.push({ tenor: it.tenorsMonths[i], ratePct: it.ratesPct[i], rateDec: it.ratesDecimal[i] })
-          }
-        }
-        this.ratesDialog.result = rows
-      } catch (e) { this.$message.error('还原失败: ' + (e.message || '')) }
-    },
-
-    // ===== Run =====
-    /** 加载运行历史 */
-    async loadAllRuns() {
-      this.loading.runs = true
-      try {
-        const r = await api.listAllRuns({ ...this.runFilter, page: 1, pageSize: 50 })
-        this.allRuns = r.items
-      } catch (e) { this.$message.error('加载失败: ' + (e.message || '')) }
-      finally { this.loading.runs = false }
-    },
-    /**
-     * <p>打开运行详情弹窗 (含 params / output JSON)</p>
-     *
-     * @param {Object} row 运行行
-     * @returns {Promise<void>}
-     */
-    async openRunDialog(row) {
-      this.runDialog = { visible: true, data: row }
-      try {
-        const r = await api.getRun(row.id)
-        this.runDialog.data = r
-      } catch (e) {}
-    },
-
-    // ===== 情景集 =====
-    /** 按当前筛选条件加载情景集分页 */
-    async loadScenarios() {
-      this.loading.scenarios = true
-      try {
-        const r = await api.listScenarios({ ...this.scenarioFilter, page: this.scenariosResp.page, pageSize: this.scenariosResp.pageSize })
-        this.scenarios = r.items
-        this.scenariosResp.total = r.total
-      } catch (e) { this.$message.error('加载失败: ' + (e.message || '')) }
-      finally { this.loading.scenarios = false }
-    },
-
-    /**
-     * <p>情景集下载链接 (供 a 标签 href 使用)</p>
-     *
-     * @param {string} code 情景代码
-     * @returns {string} 下载 URL
-     */
-    downloadScenarioUrl(code) { return api.downloadScenarioUrl(code) },
-
-    /**
-     * <p>打开情景统计弹窗 (4 个 el-statistic + 终期分布表 + 折线图)</p>
-     *
-     * @param {Object} row 情景集行
-     * @returns {Promise<void>}
-     */
-    async openStatsDialog(row) {
-      this.statsDialog = { visible: true, code: row.scenarioCode, data: {}, maturities: [] }
-      this.loading.stats = true
-      try {
-        const r = await api.getScenarioStats(row.scenarioCode)
-        this.statsDialog.data = r
-        this.statsDialog.maturities = r.maturitiesMonths || []
-        // 终期分布表
-        this.finalDistTable = (r.finalMean || []).map((m, i) => ({
-          maturity: this.statsDialog.maturities[i] || i,
-          mean: Number(m).toFixed(4),
-          std: Number(r.finalStd[i] || 0).toFixed(4),
-          min: Number(r.finalMin[i] || 0).toFixed(4),
-          max: Number(r.finalMax[i] || 0).toFixed(4)
-        }))
-        await this.$nextTick()
-        this.renderStatsChart()
-      } catch (e) { this.$message.error('加载统计失败: ' + (e.message || '')) }
-      finally { this.loading.stats = false }
-    },
-
-    /** 渲染情景统计折线图 (终期 min/mean/max) */
-    async renderStatsChart() {
-      const echarts = await import('echarts')
-      const dom = this.$refs.statsChart
-      if (!dom) return
-      const chart = echarts.init(dom)
-      const labels = this.statsDialog.maturities.map(m => m + '月')
-      chart.setOption({
-        title: { text: '终期利率分布（5 百分位带）', left: 'center' },
-        tooltip: { trigger: 'axis' },
-        legend: { data: ['最小', '均值', '最大'], bottom: 0 },
-        xAxis: { type: 'category', data: labels },
-        yAxis: { type: 'value', name: '%' },
-        series: [
-          { name: '最小', type: 'line', data: this.statsDialog.data.finalMin, smooth: true },
-          { name: '均值', type: 'line', data: this.statsDialog.data.finalMean, smooth: true, lineStyle: { width: 3 } },
-          { name: '最大', type: 'line', data: this.statsDialog.data.finalMax, smooth: true }
-        ]
-      })
-    },
-
-    // ===== 缓存 =====
-    /** 加载内存缓存诊断信息 (JSON 展示) */
-    async loadCache() {
-      this.loading.cache = true
-      try { this.cacheData = await api.cacheInfo() } catch (e) { this.$message.error('加载失败: ' + (e.message || '')) }
-      finally { this.loading.cache = false }
-    },
-
-    // ===== ESG 场景工厂 · 桥接层 =====
+     // ===== Run =====
+     // ===== ESG 场景工厂 · 桥接层 =====
 
     /**
      * <p>加载情景包列表</p>
@@ -1413,6 +1005,64 @@ export default {
       this._roTargets = this._roTargets.filter(t => t.el !== el)
       this._ro.observe(el)
       this._roTargets.push({ el, chart })
+    },
+
+    /**
+     * <p>渲染中债即期收益率曲线图</p>
+     *
+     * @returns {Promise<void>}
+     */
+    async renderCurve() {
+      const el = this.$refs.curveChart
+      if (!el) return
+      const echarts = await import('echarts')
+      if (this.curveChart) this.curveChart.dispose()
+      const chart = echarts.init(el)
+      this.curveChart = chart
+
+      const rows = this.restorePointRows || []
+      const data = rows.map(r => ({
+        value: [r.tenorMonths, r.spotPercent == null ? null : Number(r.spotPercent)],
+        itemStyle: { color: '#13c2c2' }
+      }))
+
+      chart.setOption({
+        tooltip: {
+          trigger: 'axis',
+          formatter: (params) => {
+            const p = params[0]
+            return '期限 ' + p.value[0] + ' 月<br/><b>' + Number(p.value[1]).toFixed(4) + '%</b>'
+          }
+        },
+        grid: { left: 62, right: 24, top: 24, bottom: 40 },
+        xAxis: {
+          type: 'category',
+          boundaryGap: false,
+          data: rows.map(r => r.tenorMonths + 'M'),
+          name: '期限(月)',
+          nameLocation: 'middle',
+          nameGap: 26,
+          nameTextStyle: { fontSize: 10 },
+          axisLabel: { fontSize: 10 }
+        },
+        yAxis: {
+          type: 'value',
+          name: '利率 (%)',
+          nameTextStyle: { fontSize: 10 },
+          axisLabel: { fontSize: 10, formatter: v => v.toFixed(2) + '%' }
+        },
+        series: [{
+          type: 'line',
+          data,
+          smooth: true,
+          symbol: 'circle',
+          symbolSize: 6,
+          lineStyle: { width: 2.5, color: '#13c2c2' },
+          itemStyle: { color: '#13c2c2' },
+          areaStyle: { color: 'rgba(19,194,194,0.10)' }
+        }]
+      })
+      this.observeChart(el, chart)
     },
 
     /**
@@ -1643,7 +1293,6 @@ export default {
       if (v === 'curves') this.loadCurves()
       else if (v === 'runs') this.loadAllRuns()
       else if (v === 'scenarios') this.loadScenarios()
-      else if (v === 'cache') this.loadCache()
       else if (v === 'generate') this.loadPackages()
       else if (v === 'analysis') { this.loadPackages(); this.$nextTick(this.renderAnalysis) }
     },
