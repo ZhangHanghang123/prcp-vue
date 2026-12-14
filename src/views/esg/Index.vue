@@ -531,7 +531,7 @@ export default {
 
   beforeDestroy() {
     if (this._onWinResize) window.removeEventListener('resize', this._onWinResize)
-    if (this._ro) { this._ro.disconnect(); this._ro = null }
+    if (this._ros) { this._ros.forEach(t => { try { t.ro.disconnect() } catch (e) { /* ignore */ } }); this._ros = [] }
     ;[this.pcaChart, this.curveFamilyChart, this.quantileChart, this.termStructureChart,
       this.factorChart, this.curveChart].forEach(c => { if (c) c.dispose() })
   },
@@ -994,17 +994,22 @@ export default {
      */
     observeChart(el, chart) {
       if (!el || !chart) return
-      if (typeof ResizeObserver === 'undefined') {
-        // 降级: 延迟多帧后 resize
-        setTimeout(() => { try { chart.resize() } catch (e) { /* ignore */ } }, 200)
-        return
-      }
-      if (!this._ro) this._ro = new ResizeObserver(() => { try { chart.resize() } catch (e) { /* ignore */ } })
-      if (!this._roTargets) this._roTargets = []
-      // 同一容器重复观察时先解除, 避免回调叠加
-      this._roTargets = this._roTargets.filter(t => t.el !== el)
-      this._ro.observe(el)
-      this._roTargets.push({ el, chart })
+      // ① 立即纠正宽度: init 时容器宽度可能未定, ECharts 会退化成 100px 默认值
+      this.$nextTick(() => { try { chart.resize() } catch (e) { /* ignore */ } })
+      setTimeout(() => { try { chart.resize() } catch (e) { /* ignore */ } }, 120)
+
+      // ② 每个图表独立 ResizeObserver —— 不能共用一个, 否则回调闭包只捕获
+      //    首次传入的 chart, 其余图表的 resize 会作用在错的实例上
+      if (typeof ResizeObserver === 'undefined') return
+      if (!this._ros) this._ros = []
+      // 同一容器重复观察时先断开旧的, 避免回调叠加
+      this._ros = this._ros.filter(t => {
+        if (t.el === el) { try { t.ro.disconnect() } catch (e) { /* ignore */ } }
+        return t.el !== el
+      })
+      const ro = new ResizeObserver(() => { try { chart.resize() } catch (e) { /* ignore */ } })
+      ro.observe(el)
+      this._ros.push({ el, ro, chart })
     },
 
     /**
