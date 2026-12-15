@@ -272,7 +272,6 @@
                     </el-dropdown-item>
                   </el-dropdown-menu>
                 </el-dropdown>
-                <el-button size="mini" type="text" icon="el-icon-view" @click="onPkgDetail(s.row)">详情</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -593,8 +592,7 @@ export default {
       pcaMeanCurve: [],
       anaCurveLimit: 10,
       anaMonth: 0,
-      anaScenario: 0,
-      pkgDetailDialog: { visible: false, data: null }
+      anaScenario: 0
     }
   },
 
@@ -987,20 +985,6 @@ export default {
       }
     },
 
-    /**
-     * <p>查看情景包详情 (含 metadata 口径声明)</p>
-     *
-     * @param {Object} row 情景包行
-     * @returns {Promise<void>}
-     */
-    async onPkgDetail(row) {
-      try {
-        const d = await api.getPackage(row.id)
-        this.pkgDetailDialog = { visible: true, data: d }
-      } catch (e) {
-        this.$message.error('加载详情失败: ' + (e.message || ''))
-      }
-    },
 
     /**
      * <p>情景包下载 —— 导出 CSV 明细 / NPZ 数值包</p>
