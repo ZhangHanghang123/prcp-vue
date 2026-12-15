@@ -368,32 +368,11 @@
             <div ref="curveFamilyChart" class="ana-chart" style="height:300px"></div>
           </el-card>
 
-          <!-- ③ 分位数带 -->
-          <el-card shadow="never" class="ana-card">
-            <div slot="header"><span class="ana-title">③ 分位数带</span>
-              <span class="ana-note">横轴月份 · 纵轴收益率 · 每条 P50 中位数线周围的同色阴影 = 该期限的 P10–P90 区间</span>
-            </div>
-            <div class="ana-help">
-                          <div class="ana-help-head" @click="toggleHelp('band')">
-                            <i class="el-icon-question"></i>
-                            <span class="ana-help-sum">{{ helpText.band.summary }}</span>
-                            <i class="el-icon-arrow-right ana-help-arrow" :class="{ 'is-open': helpOpen.band }"></i>
-                          </div>
-                          <div class="ana-help-body" v-show="helpOpen.band">
-                            <div class="ana-help-row"><span class="ana-help-k">这是什么</span><span class="ana-help-v">{{ helpText.band.what }}</span></div>
-                            <div class="ana-help-row"><span class="ana-help-k">怎么看</span><span class="ana-help-v">{{ helpText.band.how }}</span></div>
-                            <div class="ana-help-row"><span class="ana-help-k">怎么用</span><span class="ana-help-v">{{ helpText.band.use }}</span></div>
-                            <div class="ana-help-row ana-help-warn"><span class="ana-help-k">注意</span><span class="ana-help-v">{{ helpText.band.warn }}</span></div>
-                          </div>
-                        </div>
-            <div ref="quantileChart" class="ana-chart" style="height:300px"></div>
-          </el-card>
-
-          <!-- ④ 期限结构 + 因子序列 -->
+          <!-- ③ 期限结构 + 因子序列 -->
           <el-row :gutter="12">
             <el-col :span="14">
               <el-card shadow="never" class="ana-card">
-                <div slot="header"><span class="ana-title">④ 期限结构</span>
+                <div slot="header"><span class="ana-title">③ 期限结构</span>
                   <span class="ana-note">情景 #{{ anaScenario }} 在代表月份的整条曲线</span>
                 </div>
                 <div class="ana-help">
@@ -414,7 +393,7 @@
             </el-col>
             <el-col :span="10">
               <el-card shadow="never" class="ana-card">
-                <div slot="header"><span class="ana-title">⑤ 因子序列</span>
+                <div slot="header"><span class="ana-title">④ 因子序列</span>
                   <span class="ana-note">情景 #{{ anaScenario }} 的 3 因子时间序列</span>
                 </div>
                 <div class="ana-help">
@@ -506,7 +485,7 @@ import * as api from '@/api/esg'
  *         1) 📋 方案管理   - 情景方案 CRUD (克隆/删除)
  *         2) 📈 曲线维护   - 原始曲线值 (曲线日 × 期限 × 即期收益率) + 期限点值查询
  *         3) 🎬 情景生成   - 桥接生成情景包 + 结果分析入口 + 情景下载 (CSV/NPZ)
- *         4) 📊 结果分析   - PCA 因子 / 情景曲线族 / 分位数带 / 期限结构 / 因子序列
+ *         4) 📊 结果分析   - PCA 因子 / 情景曲线族 / 期限结构 / 因子序列
  *                           每个图带业务说明块 (这是什么 / 怎么看 / 怎么用 / 注意)
  *
  * 关联 API:
@@ -562,7 +541,7 @@ export default {
         nSteps: '预测路径的月步数 (库里约束 12~360), 即每个情景向前推演多少个月。引擎默认 36 个月 (3 年)。它只影响路径长度; 引擎的 HJM 因子数固定为 5, 不可配置 —— 所以「因子数」列已从列表隐藏。选「套用方案」时自动带入, 生效。'
       },
       // ===== 结果分析 · 业务说明 =====
-      helpOpen: { pca: false, curve: false, band: false, term: false, factor: false },
+      helpOpen: { pca: false, curve: false, term: false, factor: false },
       helpText: {
         pca: {
           summary: '把历史收益率曲线拆成 3 个可解释的形状因子 —— 情景模拟本质上就是在这 3 个维度上做随机游走',
@@ -577,13 +556,6 @@ export default {
           how: '① 看分散度 —— 曲线之间纵向拉得越开, 说明该月份的不确定性越高; ② 看形态 —— 若所有曲线同向上方倾斜, 属「平行上移」(整体重定价); 若有的陡有的平, 属「扭曲」(期限结构变化); ③ 看倒挂 —— 出现短端高于长端的曲线代表衰退或紧缩预期情景; ④ 哪段期限的曲线最分散, 风险就集中在那段。',
           use: '① 估值对冲 —— 按情景族为不同期限的资产负债做配比; ② 压力测试 —— 取最极端的曲线作为压力情景输入; ③ 融资成本区间 —— 估算未来各期限资金成本的分布区间, 供预算参考。',
           warn: '曲线条数可调 (5/10/20/50), 数量越多曲线越密; 各情景同概率, 不代表发生概率, 不能直接当作概率加权结果使用。'
-        },
-        band: {
-          summary: '每个期限在 37 个月里的 P10–P90 区间 —— 衡量利率不确定性随时间的演化',
-          what: '换一个视角: 不看「某个月有哪些情景」, 而看「每个期限的利率在时间上如何分布」。每个关注期限 (1/3/6/12/24/60/120/240/360 月) 一条带子, 横轴是 37 个月, 纵轴是收益率; 阴影带为 P10–P90 区间, 中间深色线是 P50 中位数。',
-          how: '① 看带宽 —— 带子越宽说明该时点该期限的利率越不确定, 是风险的量化表达; ② 看中心线走势 —— 中位数持续向上或向下走, 是该期限的系统性方向 (不是噪声); ③ 看带宽随时间的变化 —— 先扩后收说明冲击后逐步回归历史中枢, 持续扩张说明不确定性在累积。',
-          use: '① 流动性与融资规划 —— 找出融资成本最不确定的时点, 提前锁价或预留额度; ② 压力边界 —— P10 下沿可作为压力测试的利率输入 (比单取均值更保守); ③ 风险预算 —— 按带宽大小分配限额, 宽的期限给更多额度。',
-          warn: '分位数来自有限的情景样本 (常见 50 条), P10/P90 属经验分位, 样本量小时分位估计本身有误差; 远期月份的不确定性必然大于近期, 属正常现象而非模型缺陷。'
         },
         term: {
           summary: '单个情景在 5 个代表月份的曲线演化 —— 判断是「整体重定价」还是「期限结构扭曲」',
@@ -643,7 +615,7 @@ export default {
   beforeDestroy() {
     if (this._onWinResize) window.removeEventListener('resize', this._onWinResize)
     if (this._ros) { this._ros.forEach(t => { try { t.ro.disconnect() } catch (e) { /* ignore */ } }); this._ros = [] }
-    ;[this.pcaChart, this.curveFamilyChart, this.quantileChart, this.termStructureChart,
+    ;[this.pcaChart, this.curveFamilyChart, this.termStructureChart,
       this.factorChart, this.curveChart].forEach(c => { if (c) c.dispose() })
   },
 
@@ -1144,7 +1116,7 @@ export default {
     /**
      * <p>展开/收起业务说明</p>
      *
-     * @param {string} key 图标识 (pca/curve/band/term/factor)
+     * @param {string} key 图标识 (pca/curve/term/factor)
      * @returns {void}
      */
     toggleHelp(key) {
@@ -1154,7 +1126,7 @@ export default {
     /**
      * <p>展开/收起业务说明</p>
      *
-     * @param {string} key 图标识 (pca/curve/band/term/factor)
+     * @param {string} key 图标识 (pca/curve/term/factor)
      * @returns {void}
      */
     toggleHelp(key) {
@@ -1167,7 +1139,7 @@ export default {
      * @returns {void}
      */
     resizeCharts() {
-      ;[this.pcaChart, this.curveFamilyChart, this.quantileChart, this.termStructureChart,
+      ;[this.pcaChart, this.curveFamilyChart, this.termStructureChart,
         this.factorChart, this.curveChart].forEach(c => { if (c) { try { c.resize() } catch (e) { /* ignore */ } } })
     },
 
@@ -1339,14 +1311,12 @@ export default {
      */
     async renderAnalysis() {
       const elFam = this.$refs.curveFamilyChart
-      const elQb = this.$refs.quantileChart
       const elTs = this.$refs.termStructureChart
       const elFa = this.$refs.factorChart
-      if (!elFam || !elQb || !elTs || !elFa) return
+      if (!elFam || !elTs || !elFa) return
       const echarts = await import('echarts')
       const d = this.anaData || {}
       const cf = d.curve_family || {}
-      const qb = d.quantile_band || {}
       const ts = d.term_structure || {}
       const fs = d.factor_series || {}
       const colors = ['#0B6FF2', '#00A870', '#F6903D', '#8B5CF6', '#E34D59', '#14C9C9', '#F7BA1E', '#7A5AF8', '#2ED9A0', '#F2557A']
@@ -1372,62 +1342,7 @@ export default {
         }))
       })
 
-      // ③ 分位数带
-      if (this.quantileChart) this.quantileChart.dispose()
-      const cQb = echarts.init(elQb)
-      this.quantileChart = cQb
-      this.observeChart(elQb, cQb)
-      // 分位数带: 每个期限 3 个 series
-      //   ① __base-k  底座 = P10 (不填充, 不可交互)
-      //   ② P10-P90   填充 = P90 - P10, 与底座同 stack → 填充区恰为 P10→P90
-      //   ③ P50       中位数线 (画在最上层)
-      // ⚠️ 早期实现只给了差值没有底座, ECharts 从 y=0 起填充, 画成「0→差值」的灰块,
-      //    位置完全错 (360M 应在 1.78%~2.96%, 实际画在 0~1.18%)。
-      const qSeries = []
-      const qKeys = Object.keys(qb.series || {})
-      const qLegend = []
-      // 长周期先画 (下层), 短周期后画 (上层) —— 短端窄带不被长端宽带盖住
-      const qOrdered = [...qKeys].sort((a, b) => Number(b) - Number(a))
-      qOrdered.forEach((k) => {
-        const s = qb.series[k]
-        const col = colors[qKeys.indexOf(k) % colors.length]
-        const p10 = (s.p10 || []).map(pct)
-        const p50 = (s.p50 || []).map(pct)
-        const p90 = (s.p90 || []).map(pct)
-        // ① 底座
-        qSeries.push({
-          name: '__base-' + k, type: 'line', stack: 'band-' + k, symbol: 'none',
-          lineStyle: { width: 0 }, itemStyle: { color: col },
-          areaStyle: { color: col, opacity: 0 },
-          silent: true, tooltip: { show: false }, legendHoverLink: false,
-          data: p10
-        })
-        // ② 带子
-        qSeries.push({
-          name: 'P10-P90 · ' + k + 'M', type: 'line', stack: 'band-' + k, symbol: 'none',
-          lineStyle: { width: 0 }, itemStyle: { color: col },
-          areaStyle: { color: col, opacity: 0.16 },
-          silent: true, tooltip: { show: false },
-          data: p90.map((v, i) => (p10[i] == null ? null : v - p10[i]))
-        })
-        // ③ 中位数线
-        qSeries.push({
-          name: 'P50 · ' + k + 'M', type: 'line', smooth: true, symbol: 'none',
-          lineStyle: { width: 1.8 }, itemStyle: { color: col },
-          data: p50
-        })
-        qLegend.push('P50 · ' + k + 'M')
-      })
-      cQb.setOption({
-        tooltip: { trigger: 'axis' },
-        legend: { top: 0, textStyle: { fontSize: 10 }, data: qLegend },
-        grid: { left: 58, right: 24, top: 32, bottom: 34 },
-        xAxis: { type: 'category', data: (qb.months || []), name: '月份', nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10 } },
-        yAxis: { type: 'value', scale: true, name: '收益率 %', nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10, formatter: v => v.toFixed(2) } },
-        series: qSeries
-      })
-
-      // ④ 期限结构
+      // ③ 期限结构
       if (this.termStructureChart) this.termStructureChart.dispose()
       const cTs = echarts.init(elTs)
       this.termStructureChart = cTs
@@ -1448,7 +1363,7 @@ export default {
         }))
       })
 
-      // ⑤ 因子序列
+      // ④ 因子序列
       if (this.factorChart) this.factorChart.dispose()
       const cFa = echarts.init(elFa)
       this.factorChart = cFa
