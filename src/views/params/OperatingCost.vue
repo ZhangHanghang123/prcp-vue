@@ -264,6 +264,7 @@ export default {
   },
   async mounted() {
     await this.loadOptions()
+    await this.loadList()
     this.calcTableHeight()
     window.addEventListener('resize', this.calcTableHeight)
   },
