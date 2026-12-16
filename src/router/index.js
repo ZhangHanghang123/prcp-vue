@@ -123,6 +123,12 @@ const routes = [
         component: () => import('@/views/params/EveParam.vue'),
         meta: { title: 'EVE 参数补录', icon: 'el-icon-coin', group: '计量参数补录' }
       },
+      {
+        path: 'operating-cost',
+        name: 'OperatingCost',
+        component: () => import('@/views/params/OperatingCost.vue'),
+        meta: { title: '运营成本补录', icon: 'el-icon-money', group: '计量参数补录' }
+      },
 
       // ===== 一级：反算分析 =====
       {

@@ -154,7 +154,8 @@ export default {
             { path: '/nim-param',  title: 'NIM 参数补录',  icon: 'el-icon-data-line' },
             { path: '/nsfr-param', title: 'NSFR 参数补录', icon: 'el-icon-collection' },
             { path: '/roe-param',  title: 'ROE 参数补录',  icon: 'el-icon-medal' },
-            { path: '/eve-param',  title: 'EVE 参数补录',  icon: 'el-icon-coin' }
+            { path: '/eve-param',  title: 'EVE 参数补录',  icon: 'el-icon-coin' },
+            { path: '/operating-cost', title: '运营成本补录', icon: 'el-icon-wallet' }
           ]
         },
         {
