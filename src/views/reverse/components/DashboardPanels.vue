@@ -113,90 +113,59 @@
       </div>
     </el-card>
 
-    <!-- Row 1: 8 KPI 卡（4 列 × 2 行） -->
-    <div class="kpi-grid">
-      <!-- 资产余额 -->
-      <div class="kpi-card kpi-asset">
-        <div class="kpi-label"><i class="el-icon-bank-card"></i> 资产余额</div>
-        <div class="kpi-value-wrap">
-          <span class="kpi-value">{{ fmtMoney(kpi.asset_total) }}</span>
-        </div>
-        <div class="kpi-compare"><kpi-compare kind="amount" :current="kpi.asset_total" :base="kpiBase.asset_total" direction="none" /></div>
-      </div>
-      <!-- 负债余额 -->
-      <div class="kpi-card kpi-liability">
-        <div class="kpi-label"><i class="el-icon-takeaway-box"></i> 负债余额</div>
-        <div class="kpi-value-wrap">
-          <span class="kpi-value">{{ fmtMoney(kpi.liability_total) }}</span>
-        </div>
-        <div class="kpi-compare"><kpi-compare kind="amount" :current="kpi.liability_total" :base="kpiBase.liability_total" direction="none" /></div>
-      </div>
-      <!-- 贷款加权平均利率 -->
-      <div class="kpi-card kpi-loan-rate">
-        <div class="kpi-label"><i class="el-icon-money"></i> 贷款加权平均利率</div>
-        <div class="kpi-value-wrap">
-          <span class="kpi-value">{{ pctOrDash(loanRatePct(kpi.loan_weighted_rate), 2) }}</span>
-        </div>
-        <div class="kpi-sub">境内各项人民币贷款下 5 个 L4 子节点按余额加权</div>
-        <div class="kpi-compare"><kpi-compare kind="ratio" :current="loanRatePct(kpi.loan_weighted_rate)" :base="loanRatePct(kpiBase.loan_weighted_rate)" direction="lower" :is-ratio-raw="true" /></div>
-      </div>
-      <!-- ROE 净资产收益率 -->
-      <div class="kpi-card">
-        <div class="kpi-label"><i class="el-icon-data-line"></i> ROE 净资产收益率
-          <span :class="thresholdStatusCls(thresholdStatus('ROE', metricAvg('ROE')))">{{ thresholdStatus('ROE', metricAvg('ROE')) }}</span>
-        </div>
-        <div class="kpi-value-wrap">
-          <span class="kpi-value">{{ pctOrDash(metricAvg('ROE')) }}</span>
-        </div>
-        <div class="kpi-sub">阈值 ≥ {{ thresholds.ROE?.min || 11 }}%</div>
-        <div class="kpi-compare"><kpi-compare kind="ratio" :current="metricAvg('ROE')" :base="kpiBase.metric_avg?.ROE" direction="higher" :is-ratio-raw="true" /></div>
-      </div>
-      <!-- CET1 -->
-      <div class="kpi-card">
-        <div class="kpi-label"><i class="el-icon-medal"></i> CET1 核心一级
-          <span :class="thresholdStatusCls(thresholdStatus('CET1', metricAvg('CET1')))">{{ thresholdStatus('CET1', metricAvg('CET1')) }}</span>
+    <!-- Row 1: 可展示指标卡（按指标定义动态渲染 + 齿轮多选） -->
+    <div class="metrics-head">
+      <span class="metrics-title"><i class="el-icon-data-analysis"></i> 指标概览</span>
+      <span class="metrics-count">已选 {{ selectedMetrics.length }} / 共 {{ availableMetrics.length }}</span>
+      <span class="metrics-picker">
+        <el-popover placement="bottom-end" width="340" trigger="click" popper-class="metric-picker-popper">
+          <div class="picker-box">
+            <div class="picker-toolbar">
+              <el-button type="text" size="mini" @click="selectAllMetrics">全选</el-button>
+              <el-button type="text" size="mini" @click="invertMetrics">反选</el-button>
+              <el-button type="text" size="mini" @click="resetMetrics">恢复默认</el-button>
+              <span class="picker-counter">已选 {{ selectedMetrics.length }} / {{ availableMetrics.length }}</span>
+            </div>
+            <div v-for="g in metricGroups" :key="g.key" class="picker-group">
+              <div class="picker-group-label">{{ g.label }}</div>
+              <label v-for="m in g.items" :key="m.kpi_code" class="picker-item">
+                <el-checkbox
+                  :value="selectedMetrics.includes(m.kpi_code)"
+                  @change="toggleMetric(m.kpi_code)" />
+                <span class="picker-item-name">{{ m.label }}</span>
+                <el-tag v-if="!m.is_scored" size="mini" type="info" class="picker-item-tag">不评分</el-tag>
+                <span class="picker-item-value">{{ formatMetricValue(m).text }}{{ formatMetricValue(m).suffix }}</span>
+              </label>
+            </div>
+            <div v-if="availableMetrics.length === 0" class="picker-empty">暂无指标定义</div>
+          </div>
+          <el-button slot="reference" size="mini" type="text" icon="el-icon-setting" title="选择展示指标"></el-button>
+        </el-popover>
+      </span>
+    </div>
+
+    <div class="kpi-grid" v-if="availableMetrics.length > 0">
+      <div v-for="m in shownMetrics" :key="m.kpi_code" class="kpi-card">
+        <div class="kpi-label" :title="m.desc || m.label">
+          <i class="el-icon-data-line"></i> {{ m.label }}
+          <i v-if="arrowOf(m)" :class="arrowOf(m).cls" class="metric-arrow"></i>
+          <el-tag v-if="m.is_scored && m.score != null" size="mini" class="metric-score"
+                  :type="scoreTagType(m.score)" :title="m.segment_desc || ''">{{ fmtNum(m.score) }}/500</el-tag>
         </div>
         <div class="kpi-value-wrap">
-          <span class="kpi-value">{{ pctOrDash(metricAvg('CET1')) }}</span>
+          <span class="kpi-value" :style="{ color: m.color || undefined, fontSize: (m.value_kind || '').toUpperCase() === 'AMOUNT' ? '20px' : '26px' }">{{ formatMetricValue(m).text }}</span>
+          <span class="kpi-unit" v-if="formatMetricValue(m).suffix">{{ formatMetricValue(m).suffix }}</span>
         </div>
-        <div class="kpi-sub">阈值 ≥ {{ thresholds.CET1?.min || 8.5 }}%</div>
-        <div class="kpi-compare"><kpi-compare kind="ratio" :current="metricAvg('CET1')" :base="kpiBase.metric_avg?.CET1" direction="higher" :is-ratio-raw="true" /></div>
-      </div>
-      <!-- LCR -->
-      <div class="kpi-card">
-        <div class="kpi-label"><i class="el-icon-tickets"></i> LCR 流动性覆盖率
-          <span :class="thresholdStatusCls(thresholdStatus('LCR', metricAvg('LCR')))">{{ thresholdStatus('LCR', metricAvg('LCR')) }}</span>
+        <div class="kpi-sub" v-if="m.desc">{{ m.desc }}</div>
+        <div class="kpi-compare" v-if="compareOf(m)">
+          <kpi-compare :kind="compareOf(m).kind" :current="compareOf(m).current" :base="compareOf(m).base"
+                       :direction="compareOf(m).direction" :is-ratio-raw="compareOf(m).isRatioRaw" />
         </div>
-        <div class="kpi-value-wrap">
-          <span class="kpi-value">{{ pctOrDash(metricAvg('LCR')) }}</span>
-        </div>
-        <div class="kpi-sub">阈值 ≥ {{ thresholds.LCR?.min || 100 }}%</div>
-        <div class="kpi-compare"><kpi-compare kind="ratio" :current="metricAvg('LCR')" :base="kpiBase.metric_avg?.LCR" direction="higher" :is-ratio-raw="true" /></div>
-      </div>
-      <!-- NSFR -->
-      <div class="kpi-card">
-        <div class="kpi-label"><i class="el-icon-files"></i> NSFR 净稳定资金
-          <span :class="thresholdStatusCls(thresholdStatus('NSFR', metricAvg('NSFR')))">{{ thresholdStatus('NSFR', metricAvg('NSFR')) }}</span>
-        </div>
-        <div class="kpi-value-wrap">
-          <span class="kpi-value">{{ pctOrDash(metricAvg('NSFR')) }}</span>
-        </div>
-        <div class="kpi-sub">阈值 ≥ {{ thresholds.NSFR?.min || 100 }}%</div>
-        <div class="kpi-compare"><kpi-compare kind="ratio" :current="metricAvg('NSFR')" :base="kpiBase.metric_avg?.NSFR" direction="higher" :is-ratio-raw="true" /></div>
-      </div>
-      <!-- △EVE -->
-      <div class="kpi-card">
-        <div class="kpi-label"><i class="el-icon-warning-outline"></i> △EVE 利率风险
-          <span :class="thresholdStatusCls(thresholdStatus('DELTA_EVE', metricAvg('DELTA_EVE')))">{{ thresholdStatus('DELTA_EVE', metricAvg('DELTA_EVE')) }}</span>
-        </div>
-        <div class="kpi-value-wrap">
-          <span class="kpi-value">{{ fmtMoneyEve(kpi.metric_avg?.DELTA_EVE) }}</span>
-          <span class="kpi-unit">亿</span>
-        </div>
-        <div class="kpi-sub">阈值 |x| ≤ {{ thresholds.DELTA_EVE?.max_abs || 5 }} 亿</div>
-        <div class="kpi-compare"><kpi-compare kind="amount" :current="metricAvg('DELTA_EVE')" :base="kpiBase.metric_avg?.DELTA_EVE" direction="lower" :is-yi="true" /></div>
       </div>
     </div>
+    <el-card v-else shadow="never" class="kpi-empty">
+      <div class="empty-alert"><i class="el-icon-info"></i>暂无可展示指标（请检查指标方案配置）</div>
+    </el-card>
 
     <!-- Row 2: 5 指标 24 月趋势 + 5 指标评分雷达（左右两列） -->
     <div class="bottom-row">
@@ -526,6 +495,8 @@ export default {
       filter: { schemeCode: null, runId: null, dateOffset: 1 },
       radarChart: null,
       _rerenderTimer: null,
+      // ===== 指标多选结果（按方案持久化到 localStorage）=====
+      selectedMetrics: [],
       // ===== 趋势图指标开关 (默认只显示 ROE) =====
       TREND_METRICS,
       trendMetrics: ['ROE'],
@@ -553,6 +524,34 @@ export default {
     nodeMatrix() { return this.snapshot.node_matrix || [] },
     targets() { return this.snapshot.targets || [] },
     catDist() { return this.snapshot.category_distribution || {} },
+    /** 后端下发的可展示指标清单 */
+    availableMetrics() { return this.snapshot.available_metrics || [] },
+    /** 默认选中清单（后端下发；缺省取前 8 个） */
+    defaultSelected() {
+      const def = this.snapshot.default_selected || null
+      if (def && def.length) return def
+      return this.availableMetrics.slice(0, 8).map(m => m.kpi_code)
+    },
+    /** 当前选中的指标对象 */
+    shownMetrics() {
+      return this.availableMetrics.filter(m => this.selectedMetrics.includes(m.kpi_code))
+    },
+    /** 按 display_group 分组（BS 资产负债类 / REG 监管指标） */
+    metricGroups() {
+      const labelMap = { BS: '资产负债类', REG: '监管指标' }
+      const order = ['BS', 'REG']
+      const groups = {}
+      this.availableMetrics.forEach(m => {
+        const g = m.display_group || 'REG'
+        if (!groups[g]) groups[g] = []
+        groups[g].push(m)
+      })
+      const keys = Object.keys(groups).sort((a, b) => {
+        const ia = order.indexOf(a), ib = order.indexOf(b)
+        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib)
+      })
+      return keys.map(k => ({ key: k, label: labelMap[k] || k, items: groups[k] }))
+    },
     /** 末级节点（按 is_leaf 标记） */
     leafNodes() {
       return this.nodeMatrix.filter(n => n.is_leaf === true || n.is_leaf === 1)
@@ -724,6 +723,7 @@ export default {
     // 父组件切换 activeTab 时，v-if 重新创建组件，mounted 自动加载
     // 这里只监听数据变化重新渲染图表
     'snapshot'() {
+      this.initSelectedMetrics()
       this.renderAll()
     }
   },
@@ -941,6 +941,151 @@ export default {
     metricAvg(k) {
       const m = this.kpi.metric_avg || {}
       return m[k]
+    },
+    /**
+     * <p>按 value_kind 格式化指标值 — 对位 Python ReverseDashboard.formatMetricValue</p>
+     *
+     * <p>AMOUNT  → 金额（元），自动进位到 万/亿
+     * PERCENT → 已是百分数（如 ROE 12.72）
+     * RATE    → 小数比率（如贷款利率 0.0389）</p>
+     *
+     * @param {object} m 指标对象
+     * @returns {{text: string, suffix: string}}
+     */
+    formatMetricValue(m) {
+      if (!m || m.value == null) return { text: '-', suffix: '' }
+      const v = Number(m.value)
+      const kind = (m.value_kind || '').toUpperCase()
+      if (kind === 'AMOUNT') return { text: fmtMoneyVal(v), suffix: '' }
+      if (kind === 'RATE') return { text: (v * 100).toFixed(2), suffix: '%' }
+      if (kind === 'PERCENT') return { text: v.toFixed(2), suffix: '%' }
+      return { text: v.toFixed(2), suffix: m.unit || '' }
+    },
+    /**
+     * <p>达标箭头 — 对位 Python MetricCard 的 arrow 逻辑</p>
+     *
+     * <p>仅对「有阈值 + 有方向（higher_is_better）」的指标显示。</p>
+     *
+     * @param {object} m 指标对象
+     * @returns {object|null} {cls, tip}
+     */
+    arrowOf(m) {
+      if (!m || m.value == null) return null
+      const v = Number(m.value)
+      const direction = m.higher_is_better === true ? 'higher'
+        : (m.higher_is_better === false ? 'lower' : 'none')
+      if (direction === 'none') return null
+      const isRate = (m.value_kind || '').toUpperCase() === 'RATE'
+      const thrMin = m.threshold_min == null ? null
+        : (isRate ? Number(m.threshold_min) * 100 : Number(m.threshold_min))
+      const thrMax = m.threshold_max == null ? null
+        : (isRate ? Number(m.threshold_max) * 100 : Number(m.threshold_max))
+      if (direction === 'higher') {
+        if (thrMin == null) return null
+        if (v < thrMin) return { cls: 'arrow-down bad', tip: '低于阈值 ' + thrMin.toFixed(2) }
+        return { cls: 'arrow-up good', tip: '达标 (≥ ' + thrMin.toFixed(2) + ')' }
+      }
+      if (thrMax == null) return null
+      if (v > thrMax) return { cls: 'arrow-up bad', tip: '超过上限 ' + thrMax.toFixed(2) }
+      return { cls: 'arrow-down good', tip: '达标 (≤ ' + thrMax.toFixed(2) + ')' }
+    },
+    /**
+     * <p>评分标签颜色 — 对位 Python MetricCard 的 scoreTag 颜色档</p>
+     *
+     * @param {number} sc 评分 (0-500)
+     * @returns {string} Element tag 类型
+     */
+    scoreTagType(sc) {
+      const n = Number(sc)
+      if (n >= 480) return 'success'
+      if (n >= 300) return 'info'
+      if (n >= 150) return 'warning'
+      if (n > 0) return 'danger'
+      return 'info'
+    },
+    /**
+     * <p>基期对比项 — 对位 Python CompareTag</p>
+     *
+     * @param {object} m 指标对象
+     * @returns {object|null} {kind, current, base, direction, isRatioRaw}
+     */
+    compareOf(m) {
+      if (!m || m.value == null || m.base_value == null) return null
+      const kind = (m.value_kind || '').toUpperCase()
+      const isAmount = kind === 'AMOUNT'
+      const direction = m.higher_is_better === true ? 'higher'
+        : (m.higher_is_better === false ? 'lower' : 'none')
+      return {
+        kind: isAmount ? 'amount' : 'ratio',
+        current: Number(m.value),
+        base: Number(m.base_value),
+        direction,
+        // PERCENT 已是百分数(12.72) → isRatioRaw=true 直接比较
+        // RATE 是小数(0.0389) → 传 isRatioRaw=false 让组件 ×100 后再比较
+        isRatioRaw: kind === 'PERCENT'
+      }
+    },
+    /**
+     * <p>初始化指标多选状态 — localStorage 优先，回落后端默认</p>
+     *
+     * <p>localStorage key 按方案隔离：prcp_kpi_selected_&lt;scheme_code&gt;</p>
+     */
+    initSelectedMetrics() {
+      const all = this.availableMetrics
+      if (!all || all.length === 0) return
+      const def = this.defaultSelected
+      const key = 'prcp_kpi_selected_' + (this.filter.schemeCode || '')
+      let next = null
+      try {
+        const saved = localStorage.getItem(key)
+        if (saved) {
+          const arr = JSON.parse(saved)
+          if (Array.isArray(arr)) {
+            // 过滤掉已不存在的指标（指标定义被删除的情况）
+            const valid = arr.filter(c => all.some(m => m.kpi_code === c))
+            next = valid.length ? valid : def
+          }
+        }
+      } catch (e) { /* localStorage 不可用时退回默认 */ }
+      this.selectedMetrics = next || def
+    },
+    /**
+     * <p>切换单个指标的选中状态</p>
+     *
+     * @param {string} code 指标编码
+     */
+    toggleMetric(code) {
+      const next = this.selectedMetrics.includes(code)
+        ? this.selectedMetrics.filter(c => c !== code)
+        : this.selectedMetrics.concat([code])
+      this.applySelected(next)
+    },
+    /** 全选 */
+    selectAllMetrics() {
+      this.applySelected(this.availableMetrics.map(m => m.kpi_code))
+    },
+    /** 反选 */
+    invertMetrics() {
+      this.applySelected(this.availableMetrics
+        .map(m => m.kpi_code)
+        .filter(c => !this.selectedMetrics.includes(c)))
+    },
+    /** 恢复默认 */
+    resetMetrics() {
+      this.applySelected(this.defaultSelected.slice())
+    },
+    /**
+     * <p>应用新的选中集合并持久化</p>
+     *
+     * @param {string[]} next 新的指标编码数组
+     */
+    applySelected(next) {
+      this.selectedMetrics = next
+      try {
+        localStorage.setItem(
+          'prcp_kpi_selected_' + (this.filter.schemeCode || ''),
+          JSON.stringify(next))
+      } catch (e) { /* 忽略持久化失败 */ }
     },
     /**
      * <p>金额格式化 (元/万/亿, 自动切换单位)</p>
@@ -1559,6 +1704,43 @@ export default {
 .kpi-value { font-size: 26px; font-weight: 600; line-height: 1.1; color: #071B4D; }
 .kpi-unit { color: #6C7D96; font-size: 13px; }
 .kpi-sub { color: #6C7D96; font-size: 11px; margin-top: 4px; }
+/* ===== 指标概览标题栏 + 齿轮选择器 ===== */
+.metrics-head {
+  margin: 0 16px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.metrics-title { color: #071B4D; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 4px; }
+.metrics-count { color: #6C7D96; font-size: 11px; }
+.metrics-picker { margin-left: auto; }
+.metric-arrow { margin-left: 4px; font-size: 13px; }
+.metric-arrow.good { color: #52c41a; }
+.metric-arrow.bad { color: #f5222d; }
+.metric-score { margin-left: 4px; font-weight: 600; }
+.kpi-empty { margin: 0 16px 14px; }
+.picker-box { max-height: 420px; overflow: auto; }
+.picker-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-color-2);
+}
+.picker-counter { margin-left: auto; font-size: 11px; color: #6C7D96; }
+.picker-group { margin-top: 10px; }
+.picker-group-label { font-size: 11px; color: #6C7D96; margin-bottom: 4px; }
+.picker-item { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; font-size: 12.5px; }
+.picker-item-name { flex: 1; color: #071B4D; }
+.picker-item-tag { font-size: 10px; line-height: 14px; }
+.picker-item-value {
+  color: #6C7D96;
+  font-size: 11px;
+  font-family: monospace;
+  min-width: 62px;
+  text-align: right;
+}
+.picker-empty { padding: 20px; text-align: center; color: #6C7D96; font-size: 12px; }
 /* 阈值达标状态徽标 (对位原系统 KPI 卡的红色达标箭头) */
 .kpi-status {
   display: inline-flex;
