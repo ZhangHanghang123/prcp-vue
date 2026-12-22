@@ -203,6 +203,47 @@
                     <div class="year-unit">%</div>
                   </el-col>
                 </el-row>
+
+                <!-- 浮动范围: 框住未来业务浮动幅度 (对位 Python 版 SimConfigPage) -->
+                <el-form-item label="浮动范围">
+                  <el-select v-model="growthForm.float_type" size="mini" style="width:130px">
+                    <el-option label="不限制" :value="0" />
+                    <el-option label="浮动比例" :value="1" />
+                    <el-option label="绝对金额" :value="2" />
+                  </el-select>
+                  <el-input-number
+                    v-model="growthForm.float_value"
+                    :min="0"
+                    :step="growthForm.float_type === 1 ? 0.1 : 1000"
+                    :precision="growthForm.float_type === 1 ? 4 : 2"
+                    size="mini"
+                    controls-position="right"
+                    :disabled="growthForm.float_type === 0"
+                    :placeholder="growthForm.float_type === 0 ? '不限制' : '不限制'"
+                    style="width:150px;margin-left:8px" />
+                  <span v-if="growthForm.float_type === 1" class="float-unit">%</span>
+                  <el-select
+                    v-if="growthForm.float_type === 2"
+                    v-model="growthForm.float_unit"
+                    size="mini"
+                    style="width:90px;margin-left:4px">
+                    <el-option label="万元" value="WAN" />
+                    <el-option label="亿元" value="YI" />
+                  </el-select>
+                  <span class="cfg-hint" style="margin-left:10px">
+                    <template v-if="growthForm.float_type === 0">当前<b>不限制</b>每月新业务净投放额的浮动幅度</template>
+                    <template v-else-if="growthForm.float_type === 1">
+                      每月新业务净投放额（上下浮动）不超过上月末该节点余额的
+                      <b>{{ growthForm.float_value || 0 }}%</b>
+                    </template>
+                    <template v-else>
+                      每月新业务净投放额（上下浮动）不超过
+                      <b>{{ growthForm.float_value || 0 }}</b>
+                      {{ growthForm.float_unit === 'YI' ? '亿' : '万' }}元
+                    </template>
+                    <template v-if="growthForm.float_type !== 0">，留空 = 不限制</template>
+                  </span>
+                </el-form-item>
                 <el-alert type="info" :closable="false" show-icon>
                   <template slot="title">
                     年度收入 &amp; 余额表: 增速 6.3333% (线性) ·
@@ -421,6 +462,10 @@ export default {
         growth_type: 1,
         year1_value: 0, year2_value: 0, year3_value: 0, year4_value: 0, year5_value: 0,
         amount_unit: 'WAN',
+        /** 浮动范围 (框住未来业务浮动幅度): 0=不限制 1=浮动比例 2=绝对金额 */
+        float_type: 0,
+        float_value: null,
+        float_unit: 'WAN',
         remark: ''
       },
       /** 🆕 v2.1: 12 个月节奏权重表单 */
@@ -649,7 +694,12 @@ export default {
         year4_value: Number(g.year4_value) || 0,
         year5_value: Number(g.year5_value) || 0,
         amount_unit: g.amount_unit || 'WAN',
-        remark: g.remark || ''
+        remark: g.remark || '',
+        // 浮动范围 (框住未来业务浮动幅度)
+        float_type: Number(g.float_type) || 0,
+        float_value: g.float_value === null || g.float_value === undefined
+          ? null : Number(g.float_value),
+        float_unit: g.float_unit || 'WAN'
       }
 
       // 🆕 节奏配置 (12 月权重) — 归一化 camelCase / snake_case
@@ -722,7 +772,10 @@ export default {
         growth_type: 1,
         year1_value: 0, year2_value: 0, year3_value: 0, year4_value: 0, year5_value: 0,
         amount_unit: 'WAN',
-        remark: ''
+        remark: '',
+        float_type: 0,
+        float_value: null,
+        float_unit: 'WAN'
       }
     },
     /**
@@ -744,7 +797,11 @@ export default {
           year4_value: this.growthForm.year4_value,
           year5_value: this.growthForm.year5_value,
           amount_unit: this.growthForm.amount_unit,
-          remark: this.growthForm.remark
+          remark: this.growthForm.remark,
+          // 浮动范围 (框住未来业务浮动幅度)
+          float_type: this.growthForm.float_type,
+          float_value: this.growthForm.float_value,
+          float_unit: this.growthForm.float_unit
         })
         this.$message.success('增长配置已保存')
       } catch (e) {
@@ -926,6 +983,7 @@ h5 { margin: 16px 0 8px; color: #303133; font-weight: 600; }
 .cfg-panel-ratio { border-color: #ffd8b3; }
 .cfg-panel-rhythm { border-color: #d9c2f0; }
 .cfg-hint { margin-left: 10px; font-size: 12px; color: #909399; }
+.float-unit { margin-left: 4px; font-size: 12px; color: #606266; }
 .year-label { font-size: 12px; color: #606266; margin-bottom: 4px; text-align: center; }
 .year-unit { font-size: 11px; color: #c0c4cc; text-align: center; margin-top: 2px; }
 .ratio-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
