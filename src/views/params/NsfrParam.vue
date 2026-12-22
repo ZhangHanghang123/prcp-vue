@@ -12,6 +12,15 @@
       </div>
     </el-card>
 
+    <!-- 生效提示 -->
+    <el-alert
+      title="参数修改后需重新训练模型后生效"
+      type="warning"
+      :closable="false"
+      show-icon
+      class="effective-alert"
+    />
+
     <!-- KPI 统计 -->
     <el-row :gutter="12" class="kpi-row">
       <el-col :span="8">
@@ -527,6 +536,9 @@ export default {
 </script>
 
 <style scoped>
+/* 生效提示条：参数修改后需重新训练模型后生效 */
+.effective-alert { margin-top: 12px; }
+
 .page-wrap { padding: 16px; }
 .header-card {
   border-top: 3px solid var(--citic-red);

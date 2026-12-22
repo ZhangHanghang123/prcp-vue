@@ -10,6 +10,15 @@
         <el-button type="primary" icon="el-icon-plus" size="small" @click="onAdd">新增记录</el-button>
       </div>
 
+      <!-- ====== 生效提示 ====== -->
+      <el-alert
+        title="参数修改后需重新训练模型后生效"
+        type="warning"
+        :closable="false"
+        show-icon
+        class="effective-alert"
+      />
+
       <!-- 3 大统计：记录总数 / 生息资产节点数 / 计息负债节点数 -->
       <el-row :gutter="16" class="stat-row">
         <el-col :span="8">
@@ -662,6 +671,9 @@ export default {
 </script>
 
 <style scoped>
+/* 生效提示条：参数修改后需重新训练模型后生效 */
+.effective-alert { margin-bottom: 12px; }
+
 .nim-param-page { padding: 16px; }
 .main-card { margin-bottom: 12px; }
 .card-header { display: flex; justify-content: space-between; align-items: center; }

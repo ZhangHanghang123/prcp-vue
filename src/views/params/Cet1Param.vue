@@ -3,15 +3,26 @@
     <el-card shadow="never">
       <!-- ====== 头部 ====== -->
       <div slot="header" class="page-header">
-        <span>
-          <i class="el-icon-data-analysis" style="color:#13c2c2;"></i>
-          CET1 参数补录
-        </span>
-        <el-tag type="success" size="medium" effect="plain" style="margin-left:12px;">计量参数补录</el-tag>
+        <div class="header-main">
+          <span>
+            <i class="el-icon-data-analysis" style="color:#13c2c2;"></i>
+            CET1 参数补录
+          </span>
+          <el-tag type="success" size="medium" effect="plain" style="margin-left:12px;">计量参数补录</el-tag>
+        </div>
         <div class="header-tools">
           <el-button type="primary" icon="el-icon-plus" size="small" @click="onAdd">新增记录</el-button>
         </div>
       </div>
+
+      <!-- ====== 生效提示 ====== -->
+      <el-alert
+        title="参数修改后需重新训练模型后生效"
+        type="warning"
+        :closable="false"
+        show-icon
+        class="effective-alert"
+      />
 
       <!-- ====== KPI 统计 ====== -->
       <el-row :gutter="16" style="margin-bottom:16px;">
@@ -510,6 +521,9 @@ export default {
 </script>
 
 <style scoped>
+/* 生效提示条：参数修改后需重新训练模型后生效 */
+.effective-alert { margin-bottom: 12px; }
+
 .cet1-param-page { padding: 16px; }
 
 .page-header {
@@ -521,6 +535,10 @@ export default {
 }
 .page-header .header-tools {
   margin-left: auto;
+}
+.page-header .header-main {
+  display: flex;
+  align-items: center;
 }
 
 .stat-card { background: #fafcff; }

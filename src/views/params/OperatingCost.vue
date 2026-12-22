@@ -12,6 +12,15 @@
       </div>
     </el-card>
 
+    <!-- 生效提示 -->
+    <el-alert
+      title="参数修改后需重新训练模型后生效"
+      type="warning"
+      :closable="false"
+      show-icon
+      class="effective-alert"
+    />
+
     <!-- 5-stat 行 -->
     <el-row :gutter="12" class="stat-row">
       <el-col :span="4">
@@ -514,6 +523,9 @@ export default {
 </script>
 
 <style scoped>
+/* 生效提示条：参数修改后需重新训练模型后生效 */
+.effective-alert { margin-top: 12px; }
+
 .page-wrap {
   padding: 12px;
 }
