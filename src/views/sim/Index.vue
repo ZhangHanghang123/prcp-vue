@@ -206,10 +206,16 @@
 
                 <!-- 浮动范围: 框住未来业务浮动幅度 (对位 Python 版 SimConfigPage) -->
                 <el-form-item label="浮动范围">
-                  <el-select v-model="growthForm.float_type" size="mini" style="width:130px">
-                    <el-option label="不限制" :value="0" />
-                    <el-option label="浮动比例" :value="1" />
-                    <el-option label="绝对金额" :value="2" />
+                  <el-select
+                    v-model="growthForm.float_type"
+                    size="mini"
+                    style="width:130px"
+                    @change="onFloatTypeChange">
+                    <el-option
+                      v-for="d in floatTypeOptions"
+                      :key="d.value"
+                      :label="d.label"
+                      :value="d.value" />
                   </el-select>
                   <el-input-number
                     v-model="growthForm.float_value"
@@ -219,18 +225,24 @@
                     size="mini"
                     controls-position="right"
                     :disabled="growthForm.float_type === 0"
-                    :placeholder="growthForm.float_type === 0 ? '不限制' : '不限制'"
-                    style="width:150px;margin-left:8px" />
-                  <span v-if="growthForm.float_type === 1" class="float-unit">%</span>
+                    placeholder="不限制"
+                    style="width:150px;margin-left:8px">
+                    <template slot="append">{{ floatUnitSuffix }}</template>
+                  </el-input-number>
                   <el-select
                     v-if="growthForm.float_type === 2"
                     v-model="growthForm.float_unit"
                     size="mini"
-                    style="width:90px;margin-left:4px">
-                    <el-option label="万元" value="WAN" />
-                    <el-option label="亿元" value="YI" />
+                    style="width:100px;margin-left:4px"
+                    @change="onFloatUnitChange">
+                    <el-option
+                      v-for="d in amountUnitOptions"
+                      :key="d.value"
+                      :label="d.label"
+                      :value="d.value" />
                   </el-select>
                   <span class="cfg-hint" style="margin-left:10px">
+                    💡
                     <template v-if="growthForm.float_type === 0">当前<b>不限制</b>每月新业务净投放额的浮动幅度</template>
                     <template v-else-if="growthForm.float_type === 1">
                       每月新业务净投放额（上下浮动）不超过上月末该节点余额的
@@ -238,8 +250,7 @@
                     </template>
                     <template v-else>
                       每月新业务净投放额（上下浮动）不超过
-                      <b>{{ growthForm.float_value || 0 }}</b>
-                      {{ growthForm.float_unit === 'YI' ? '亿' : '万' }}元
+                      <b>{{ growthForm.float_value || 0 }}</b> 元
                     </template>
                     <template v-if="growthForm.float_type !== 0">，留空 = 不限制</template>
                   </span>
@@ -398,6 +409,7 @@
 
 <script>
 import { simApi } from '@/api/sim'
+import { dictApi } from '@/api/sys'
 
 /**
  * @file 新业务模拟方案
@@ -471,7 +483,14 @@ export default {
       /** 🆕 v2.1: 12 个月节奏权重表单 */
       rhythmForm: { weights: [] },
       existingCfgId: null,
-      configuredCount: 0
+      configuredCount: 0,
+      /**
+       * 浮动范围类型选项 (字典 PRCP_SIM_FLOAT_TYPE)
+       * 0=不限制 1=浮动比例 2=绝对金额 — 与 Python 版共用同一字典表
+       */
+      floatTypeOptions: [],
+      /** 金额单位选项 (字典 PRCP_AMOUNT_UNIT): WAN=万元 / YI=亿元 */
+      amountUnitOptions: []
     }
   },
   computed: {
@@ -501,6 +520,20 @@ export default {
     rhythmTotalValid() {
       return Math.abs(this.rhythmTotal - 100) < 0.1
     },
+    /**
+     * <p>浮动范围数值框的单位后缀 (对位 Python 版 addonAfter)</p>
+     *
+     * <p>比例型固定为 `%`;绝对金额型跟随 float_unit (亿/万)。</p>
+     *
+     * @returns {string} 单位后缀文本
+     */
+    floatUnitSuffix() {
+      if (this.growthForm.float_type === 1) return '%'
+      if (this.growthForm.float_type === 2) {
+        return this.growthForm.float_unit === 'YI' ? '亿' : '万'
+      }
+      return ''
+    },
     /** 🆕 增长方式说明文案 */
     growthTypeDesc() {
       const map = {
@@ -513,6 +546,76 @@ export default {
     }
   },
   methods: {
+    /**
+     * <p>加载浮动范围相关字典 (对位 Python 版 DictSelect)</p>
+     *
+     * <p>字典类型:
+     * <ul>
+     *   <li>{@code PRCP_SIM_FLOAT_TYPE} — 浮动范围类型 0=不限制 1=浮动比例 2=绝对金额</li>
+     *   <li>{@code PRCP_AMOUNT_UNIT} — 金额单位 WAN=万元 / YI=亿元</li>
+     * </ul>
+     * 字典取不到时降级为硬编码兜底，保证 UI 始终可用。</p>
+     *
+     * @returns {Promise<void>}
+     */
+    async loadFloatDicts() {
+      // 兜底值 (字典接口不可用时的降级)
+      const fallbackFloat = [
+        { value: 0, label: '不限制' },
+        { value: 1, label: '浮动比例' },
+        { value: 2, label: '绝对金额' }
+      ]
+      const fallbackUnit = [
+        { value: 'WAN', label: '万元' },
+        { value: 'YI', label: '亿元' }
+      ]
+      try {
+        const [ft, au] = await Promise.all([
+          dictApi.listByType('PRCP_SIM_FLOAT_TYPE'),
+          dictApi.listByType('PRCP_AMOUNT_UNIT')
+        ])
+        const ftItems = Array.isArray(ft) ? ft : ((ft && ft.items) || [])
+        const auItems = Array.isArray(au) ? au : ((au && au.items) || [])
+        this.floatTypeOptions = ftItems.length
+          ? ftItems.map(d => ({ value: Number(d.dictKey), label: d.dictLabel }))
+          : fallbackFloat
+        this.amountUnitOptions = auItems.length
+          ? auItems.map(d => ({ value: d.dictKey, label: d.dictLabel }))
+          : fallbackUnit
+      } catch (e) {
+        this.floatTypeOptions = fallbackFloat
+        this.amountUnitOptions = fallbackUnit
+      }
+    },
+    /**
+     * <p>浮动范围类型切换 — 对齐 Python 版的联动清理</p>
+     *
+     * <p>规则 (后端 saveGrowth 亦会二次校验):
+     * <ul>
+     *   <li>切到「不限制」→ 清空数值与单位</li>
+     *   <li>切到「浮动比例」→ 清空单位 (比例型不带金额单位)</li>
+     *   <li>切到「绝对金额」→ 单位默认 WAN</li>
+     * </ul>
+     *
+     * @param {number} val 新的 float_type
+     */
+    onFloatTypeChange(val) {
+      const t = Number(val)
+      if (t === 0) {
+        this.growthForm.float_value = null
+        this.growthForm.float_unit = 'WAN'
+      } else if (t === 1) {
+        this.growthForm.float_unit = 'WAN'
+      } else {
+        this.growthForm.float_unit = this.growthForm.float_unit || 'WAN'
+      }
+    },
+    /**
+     * <p>浮动范围金额单位切换 — 仅改单位后缀, 数值不变</p>
+     */
+    onFloatUnitChange() {
+      // 单位仅影响输入框后缀与提示文案, 无需额外处理
+    },
     /** 按当前筛选条件加载方案列表 */
     async loadSchemes() {
       this.loading.list = true
@@ -939,6 +1042,7 @@ export default {
   mounted() {
     this.loadCoaSchemes()
     this.loadSchemes()
+    this.loadFloatDicts()
   }
 }
 </script>
