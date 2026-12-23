@@ -150,7 +150,7 @@
                 </div>
                 <el-form :model="cfgForm" label-width="90px" size="small" style="margin-bottom:0">
                   <el-form-item label="新业务增长方式">
-                    <el-select v-model="cfgForm.is_model_calc" style="width:200px">
+                    <el-select v-model="cfgForm.is_model_calc" style="width:200px" @change="onModelCalcChange">
                       <el-option label="模型决策" :value="1" />
                       <el-option label="存量求解" :value="2" />
                     </el-select>
@@ -158,6 +158,72 @@
                       <i class="el-icon-warning-outline"></i>
                       当前节点: {{ selectedNode.code }},
                       该节点进入新业务模型的余额指标【查看 prcp_sim_result 快照】
+                    </span>
+                  </el-form-item>
+
+                  <!-- 浮动范围: 框住未来业务浮动幅度 (仅「模型决策」可配置) -->
+                  <el-form-item label="浮动范围">
+                    <el-select
+                      v-model="growthForm.float_type"
+                      size="mini"
+                      style="width:130px"
+                      :disabled="!isFloatEditable"
+                      @change="onFloatTypeChange">
+                      <el-option
+                        v-for="d in floatTypeOptions"
+                        :key="d.value"
+                        :label="d.label"
+                        :value="d.value" />
+                    </el-select>
+                    <!--
+                      数值框 + 单位后缀
+                      ⚠️ Element UI 2.15.14 的 el-input-number 无 append/suffix 插槽
+                         (addonAfter 是 Element Plus 才有的), 故用相邻 span 模拟
+                    -->
+                    <span class="float-value-box">
+                      <el-input-number
+                        v-model="growthForm.float_value"
+                        :min="0"
+                        :step="growthForm.float_type === 1 ? 0.1 : 1000"
+                        :precision="growthForm.float_type === 1 ? 4 : 2"
+                        size="mini"
+                        controls-position="right"
+                        :disabled="!isFloatEditable || growthForm.float_type === 0"
+                        placeholder="不限制"
+                        style="width:150px" />
+                      <span v-if="floatUnitSuffix" class="float-unit-suffix">{{ floatUnitSuffix }}</span>
+                    </span>
+                    <el-select
+                      v-if="growthForm.float_type === 2"
+                      v-model="growthForm.float_unit"
+                      size="mini"
+                      style="width:100px;margin-left:4px"
+                      :disabled="!isFloatEditable"
+                      @change="onFloatUnitChange">
+                      <el-option
+                        v-for="d in amountUnitOptions"
+                        :key="d.value"
+                        :label="d.label"
+                        :value="d.value" />
+                    </el-select>
+                    <span class="cfg-hint" style="margin-left:10px">
+                      💡
+                      <template v-if="!isFloatEditable">
+                        <b>存量求解</b>节点由模型反解余额, 无独立投放额, 浮动范围不适用
+                      </template>
+                      <template v-else-if="Number(cfgForm.is_model_calc) !== 1">
+                        当前方案已开启「存量求解节点也读配置」, 浮动范围对该节点生效
+                      </template>
+                      <template v-else-if="growthForm.float_type === 0">当前<b>不限制</b>每月新业务净投放额的浮动幅度</template>
+                      <template v-else-if="growthForm.float_type === 1">
+                        每月新业务净投放额（上下浮动）不超过上月末该节点余额的
+                        <b>{{ growthForm.float_value || 0 }}%</b>
+                      </template>
+                      <template v-else>
+                        每月新业务净投放额（上下浮动）不超过
+                        <b>{{ growthForm.float_value || 0 }}</b> 元
+                      </template>
+                      <template v-if="isFloatEditable && growthForm.float_type !== 0">，留空 = 不限制</template>
                     </span>
                   </el-form-item>
                 </el-form>
@@ -205,64 +271,6 @@
                       </el-col>
                     </el-row>
                   </el-form-item>
-
-                <!-- 浮动范围: 框住未来业务浮动幅度 (对位 Python 版 SimConfigPage) -->
-                <el-form-item label="浮动范围">
-                  <el-select
-                    v-model="growthForm.float_type"
-                    size="mini"
-                    style="width:130px"
-                    @change="onFloatTypeChange">
-                    <el-option
-                      v-for="d in floatTypeOptions"
-                      :key="d.value"
-                      :label="d.label"
-                      :value="d.value" />
-                  </el-select>
-                  <!--
-                    数值框 + 单位后缀
-                    ⚠️ Element UI 2.15.14 的 el-input-number 无 append/suffix 插槽
-                       (addonAfter 是 Element Plus 才有的), 故用相邻 span 模拟
-                    -->
-                  <span class="float-value-box">
-                    <el-input-number
-                      v-model="growthForm.float_value"
-                      :min="0"
-                      :step="growthForm.float_type === 1 ? 0.1 : 1000"
-                      :precision="growthForm.float_type === 1 ? 4 : 2"
-                      size="mini"
-                      controls-position="right"
-                      :disabled="growthForm.float_type === 0"
-                      placeholder="不限制"
-                      style="width:150px" />
-                    <span v-if="floatUnitSuffix" class="float-unit-suffix">{{ floatUnitSuffix }}</span>
-                  </span>
-                  <el-select
-                    v-if="growthForm.float_type === 2"
-                    v-model="growthForm.float_unit"
-                    size="mini"
-                    style="width:100px;margin-left:4px"
-                    @change="onFloatUnitChange">
-                    <el-option
-                      v-for="d in amountUnitOptions"
-                      :key="d.value"
-                      :label="d.label"
-                      :value="d.value" />
-                  </el-select>
-                  <span class="cfg-hint" style="margin-left:10px">
-                    💡
-                    <template v-if="growthForm.float_type === 0">当前<b>不限制</b>每月新业务净投放额的浮动幅度</template>
-                    <template v-else-if="growthForm.float_type === 1">
-                      每月新业务净投放额（上下浮动）不超过上月末该节点余额的
-                      <b>{{ growthForm.float_value || 0 }}%</b>
-                    </template>
-                    <template v-else>
-                      每月新业务净投放额（上下浮动）不超过
-                      <b>{{ growthForm.float_value || 0 }}</b> 元
-                    </template>
-                    <template v-if="growthForm.float_type !== 0">，留空 = 不限制</template>
-                  </span>
-                </el-form-item>
                 </el-form>
                 <el-alert type="info" :closable="false" show-icon>
                   <template slot="title">
@@ -465,6 +473,8 @@ export default {
       submitting: false,
       configDrawerVisible: false,
       configScheme: null,
+      /** v2.5: 方案级开关 rolled_use_config (0=存量求解只滚桶 / 1=存量求解也读配置) */
+      rolledUseConfig: 0,
       treeKw: '',
       treeData: [],
       /** 🆕 v2.4: 树的默认展开键 (已配置节点 + 全部一级) */
@@ -528,6 +538,26 @@ export default {
     },
     rhythmTotalValid() {
       return Math.abs(this.rhythmTotal - 100) < 0.1
+    },
+    /**
+     * <p>浮动范围是否可编辑</p>
+     *
+     * <p>业务规则:
+     * <ul>
+     *   <li><b>模型决策</b> (is_model_calc=1) → 节点投放额由增长配置推导, 浮动范围可配置</li>
+     *   <li><b>存量求解</b> (is_model_calc=2) → 余额由模型反解得出, 无独立投放额,
+     *       浮动范围不适用 → 控件置灰
+     *       <br>⚠️ 例外: 方案级开关 {@code rolled_use_config=1} 时,
+     *       存量求解节点同样读取增长/期限/节奏配置并投放 (对位 Python engine.py 891-893),
+     *       此时浮动范围有约束对象, 应允许配置</li>
+     * </ul></p>
+     *
+     * @returns {boolean} true 表示可配置浮动范围
+     */
+    isFloatEditable() {
+      if (Number(this.cfgForm.is_model_calc) === 1) return true
+      // rolled_use_config=1 → 存量求解节点也读配置, 浮动范围适用
+      return this.rolledUseConfig === 1
     },
     /**
      * <p>浮动范围数值框的单位后缀 (对位 Python 版 addonAfter)</p>
@@ -624,6 +654,35 @@ export default {
      */
     onFloatUnitChange() {
       // 单位仅影响输入框后缀与提示文案, 无需额外处理
+    },
+    /**
+     * <p>增长方式切换 — 联动浮动范围可用性</p>
+     *
+     * <p>规则:
+     * <ul>
+     *   <li><b>模型决策</b> (is_model_calc=1) → 节点投放额由增长配置推导,
+     *       浮动范围有约束对象, 可正常配置</li>
+     *   <li><b>存量求解</b> (is_model_calc=2) → 余额由模型反解得出, 无独立投放额,
+     *       浮动范围不适用 → 控件置灰并重置为「不限制」</li>
+     * </ul>
+     *
+     * @param {number} val 新的 is_model_calc
+     */
+    onModelCalcChange(val) {
+      if (this.isFloatEditable) {
+        // 切回「可配置」态 (模型决策, 或 rolled_use_config=1 的存量求解)
+        if (Number(this.growthForm.float_type) === 0 && !this.growthForm.float_value) {
+          this.growthForm.float_type = 0
+          this.growthForm.float_value = null
+          this.growthForm.float_unit = 'WAN'
+        }
+        return
+      }
+      // 切到「不可配置」态 (存量求解 + rolled_use_config=0): 清空浮动配置
+      this.growthForm.float_type = 0
+      this.growthForm.float_value = null
+      this.growthForm.float_unit = 'WAN'
+      this.$message.info('存量求解节点由模型反解余额, 无独立投放额, 浮动范围不适用, 已重置为「不限制」')
     },
     /** 按当前筛选条件加载方案列表 */
     async loadSchemes() {
@@ -773,6 +832,11 @@ export default {
       const d = await simApi.getNodeConfig(this.configScheme.id, node.id)
       this.existingCfgId = d && d.exists ? d.config.id : null
 
+      // v2.5: 方案级开关 rolled_use_config (对位 Python engine.py 886-894)
+      //   =0 → 存量求解节点只滚桶不投放 → 浮动范围置灰
+      //   =1 → 存量求解节点同样读配置并投放 → 浮动范围可配置
+      this.rolledUseConfig = Number(d && d.rolled_use_config) || 0
+
       if (d && d.exists) {
         const c = d.config
         this.cfgForm = {
@@ -812,6 +876,13 @@ export default {
         float_value: g.float_value === null || g.float_value === undefined
           ? null : Number(g.float_value),
         float_unit: g.float_unit || 'WAN'
+      }
+
+      // v2.5: 浮动范围不适用时 (存量求解 + rolled_use_config=0) 载入即清空历史遗留值
+      if (!this.isFloatEditable) {
+        this.growthForm.float_type = 0
+        this.growthForm.float_value = null
+        this.growthForm.float_unit = 'WAN'
       }
 
       // 🆕 节奏配置 (12 月权重) — 归一化 camelCase / snake_case

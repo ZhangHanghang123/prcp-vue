@@ -3,6 +3,9 @@ dist/
 dist.bak/
 dist.bak*/
 dist.bak[0-9]*/
+dist_new/
+dist_new*/
+dist_new[0-9]*/
 .DS_Store
 *.log
 .env.local
