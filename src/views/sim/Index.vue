@@ -193,16 +193,18 @@
                       </template>
                     </span>
                   </el-form-item>
-                </el-form>
-                <el-row :gutter="8" style="margin-bottom:6px">
-                  <el-col v-for="y in 5" :key="y" :span="4">
-                    <div class="year-label">第 {{ y }} 年</div>
-                    <el-input-number
-                      v-model="growthForm['year' + y + '_value']"
-                      :precision="4" :step="1" size="mini" controls-position="right" style="width:100%" />
-                    <div class="year-unit">%</div>
-                  </el-col>
-                </el-row>
+
+                  <el-form-item label=" " label-width="120px">
+                    <el-row :gutter="8" style="width:100%">
+                      <el-col v-for="y in 5" :key="y" :span="4">
+                        <div class="year-label">第 {{ y }} 年</div>
+                        <el-input-number
+                          v-model="growthForm['year' + y + '_value']"
+                          :precision="4" :step="1" size="mini" controls-position="right" style="width:100%" />
+                        <div class="year-unit">%</div>
+                      </el-col>
+                    </el-row>
+                  </el-form-item>
 
                 <!-- 浮动范围: 框住未来业务浮动幅度 (对位 Python 版 SimConfigPage) -->
                 <el-form-item label="浮动范围">
@@ -217,18 +219,24 @@
                       :label="d.label"
                       :value="d.value" />
                   </el-select>
-                  <el-input-number
-                    v-model="growthForm.float_value"
-                    :min="0"
-                    :step="growthForm.float_type === 1 ? 0.1 : 1000"
-                    :precision="growthForm.float_type === 1 ? 4 : 2"
-                    size="mini"
-                    controls-position="right"
-                    :disabled="growthForm.float_type === 0"
-                    placeholder="不限制"
-                    style="width:150px;margin-left:8px">
-                    <template slot="append">{{ floatUnitSuffix }}</template>
-                  </el-input-number>
+                  <!--
+                    数值框 + 单位后缀
+                    ⚠️ Element UI 2.15.14 的 el-input-number 无 append/suffix 插槽
+                       (addonAfter 是 Element Plus 才有的), 故用相邻 span 模拟
+                    -->
+                  <span class="float-value-box">
+                    <el-input-number
+                      v-model="growthForm.float_value"
+                      :min="0"
+                      :step="growthForm.float_type === 1 ? 0.1 : 1000"
+                      :precision="growthForm.float_type === 1 ? 4 : 2"
+                      size="mini"
+                      controls-position="right"
+                      :disabled="growthForm.float_type === 0"
+                      placeholder="不限制"
+                      style="width:150px" />
+                    <span v-if="floatUnitSuffix" class="float-unit-suffix">{{ floatUnitSuffix }}</span>
+                  </span>
                   <el-select
                     v-if="growthForm.float_type === 2"
                     v-model="growthForm.float_unit"
@@ -255,6 +263,7 @@
                     <template v-if="growthForm.float_type !== 0">，留空 = 不限制</template>
                   </span>
                 </el-form-item>
+                </el-form>
                 <el-alert type="info" :closable="false" show-icon>
                   <template slot="title">
                     年度收入 &amp; 余额表: 增速 6.3333% (线性) ·
@@ -1087,7 +1096,22 @@ h5 { margin: 16px 0 8px; color: #303133; font-weight: 600; }
 .cfg-panel-ratio { border-color: #ffd8b3; }
 .cfg-panel-rhythm { border-color: #d9c2f0; }
 .cfg-hint { margin-left: 10px; font-size: 12px; color: #909399; }
-.float-unit { margin-left: 4px; font-size: 12px; color: #606266; }
+/* 浮动范围数值框 + 单位后缀 (模拟 Element Plus addonAfter) */
+.float-value-box { display: inline-flex; align-items: center; margin-left: 8px; }
+.float-value-box .el-input-number { width: 150px; }
+.float-unit-suffix {
+  display: inline-block;
+  padding: 0 8px;
+  height: 28px;
+  line-height: 28px;
+  font-size: 12px;
+  color: #606266;
+  background: #f5f7fa;
+  border: 1px solid #dcdfe6;
+  border-left: none;
+  border-radius: 0 4px 4px 0;
+  white-space: nowrap;
+}
 .year-label { font-size: 12px; color: #606266; margin-bottom: 4px; text-align: center; }
 .year-unit { font-size: 11px; color: #c0c4cc; text-align: center; margin-top: 2px; }
 .ratio-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
